@@ -124,6 +124,110 @@ describe('repair and quotation workflow', () => {
       .send({ ...quoteInput, ...changes })
   }
 
+  it('runs the approved-provider workflow through collection and persists request images', async () => {
+    const customer = await registerCustomer()
+    const pendingProvider = await registerProvider({
+      email: 'pending-provider@example.com',
+      verified: false,
+    })
+    const competingProvider = await registerProvider({
+      email: 'competing-provider@example.com',
+    })
+    const adminUser = await User.create({
+      name: 'Platform Admin',
+      email: 'admin@example.com',
+      password: 'secure-password-456',
+      role: 'admin',
+    })
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: adminUser.email, password: 'secure-password-456' })
+    const unauthenticatedRequests = await request(app).get('/api/repairs')
+
+    const repair = await createRepair(customer, {
+      title: 'Laptop battery drains quickly',
+      images: ['https://images.example.com/workflow-device.jpg'],
+    })
+    const persistedRepair = await request(app)
+      .get(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const pendingQuote = await submitQuote(pendingProvider, repair._id)
+    const approved = await request(app)
+      .patch(`/api/admin/providers/${pendingProvider.provider._id}/verification`)
+      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .send({ decision: 'approve' })
+    const openRequests = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${pendingProvider.token}`)
+    const selectedQuote = await submitQuote(pendingProvider, repair._id)
+    const competingQuote = await submitQuote(competingProvider, repair._id)
+    const comparison = await request(app)
+      .get(`/api/repairs/${repair._id}/quotations`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const accepted = await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${selectedQuote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const repeatedAcceptance = await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${competingQuote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const competingStatusUpdate = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${competingProvider.token}`)
+      .send({ status: 'REPAIRING' })
+    const customerStatusUpdate = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ status: 'REPAIRING' })
+    const repairing = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${pendingProvider.token}`)
+      .send({ status: 'REPAIRING', note: 'Battery replacement started.' })
+    const ready = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${pendingProvider.token}`)
+      .send({ status: 'READY', note: 'Battery test passed.' })
+    const collected = await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const history = await request(app)
+      .get('/api/repairs/history')
+      .set('Authorization', `Bearer ${customer.token}`)
+
+    assert.equal(unauthenticatedRequests.status, 401)
+    assert.equal(persistedRepair.status, 200)
+    assert.deepEqual(persistedRepair.body.repair.images, ['https://images.example.com/workflow-device.jpg'])
+    assert.deepEqual(pendingQuote.status, 403)
+    assert.equal(approved.status, 200)
+    assert.equal(approved.body.provider.verificationStatus, 'verified')
+    assert.deepEqual(openRequests.body.repairs.map((item) => item._id), [repair._id])
+    assert.equal(selectedQuote.status, 201)
+    assert.equal(competingQuote.status, 201)
+    assert.equal(comparison.status, 200)
+    assert.equal(comparison.body.quotations.length, 2)
+    assert.equal(accepted.status, 200)
+    assert.equal(repeatedAcceptance.status, 409)
+    assert.equal(competingStatusUpdate.status, 403)
+    assert.equal(customerStatusUpdate.status, 403)
+    assert.equal(repairing.status, 200)
+    assert.equal(ready.status, 200)
+    assert.equal(collected.status, 200)
+    assert.equal(collected.body.repair.status, 'COLLECTED')
+
+    const storedQuotes = await Quotation.find({ repairRequest: repair._id })
+    assert.equal(
+      storedQuotes.find((quote) => quote._id.toString() === selectedQuote.body.quotation._id).status,
+      'ACCEPTED',
+    )
+    assert.equal(
+      storedQuotes.find((quote) => quote._id.toString() === competingQuote.body.quotation._id).status,
+      'CLOSED',
+    )
+    assert.deepEqual(
+      history.body.repairs[0].updates.map((update) => update.toStatus),
+      ['REPORTED', 'QUOTED', 'ACCEPTED', 'REPAIRING', 'READY', 'COLLECTED'],
+    )
+  })
+
   it('creates customer-owned requests and shows providers only matching open work', async () => {
     const customer = await registerCustomer()
     const otherCustomer = await registerCustomer('other-customer@example.com')

@@ -159,6 +159,17 @@ describe('admin verification and image upload access', () => {
         filename: 'fake.png',
         contentType: 'image/png',
       })
+    const unsupportedMime = await request(app)
+      .post('/api/uploads/images')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .attach('image', png, { filename: 'device.gif', contentType: 'image/gif' })
+    const oversized = await request(app)
+      .post('/api/uploads/images')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .attach('image', Buffer.alloc(5 * 1024 * 1024 + 1), {
+        filename: 'oversized.png',
+        contentType: 'image/png',
+      })
 
     const cloudinaryKeys = [
       'CLOUDINARY_CLOUD_NAME',
@@ -186,6 +197,10 @@ describe('admin verification and image upload access', () => {
     assert.equal(noToken.status, 401)
     assert.equal(providerDenied.status, 403)
     assert.equal(invalidContent.status, 400)
+    assert.equal(unsupportedMime.status, 400)
+    assert.equal(unsupportedMime.body.error.code, 'INVALID_IMAGE_TYPE')
+    assert.equal(oversized.status, 413)
+    assert.equal(oversized.body.error.code, 'IMAGE_TOO_LARGE')
     assert.equal(unconfigured.status, 503)
     assert.equal(unconfigured.body.error.code, 'CLOUDINARY_NOT_CONFIGURED')
   })
