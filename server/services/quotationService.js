@@ -143,6 +143,15 @@ export async function acceptQuotation(customerId, repairRequestId, quotationId) 
       throw quotationNotFound()
     }
 
+    const provider = await Provider.findOne({
+      _id: quotation.provider,
+      verificationStatus: 'verified',
+    }).session(session)
+
+    if (!provider) {
+      throw new AppError('The quoted provider is no longer verified', 403, 'PROVIDER_NOT_VERIFIED')
+    }
+
     const acceptedRepair = await RepairRequest.findOneAndUpdate(
       {
         _id: repair._id,

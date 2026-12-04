@@ -36,7 +36,7 @@ export function uploadRepairImage(buffer) {
       },
       (error, result) => {
         if (error) {
-          console.error(`Cloudinary image upload failed: ${error.message}`)
+          console.error('Cloudinary image upload failed', { code: error.http_code })
           reject(new AppError('Image upload failed; please try again', 502, 'IMAGE_UPLOAD_FAILED'))
           return
         }

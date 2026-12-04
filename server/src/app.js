@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import mongoose from 'mongoose'
 import adminRoutes from '../routes/adminRoutes.js'
 import authRoutes from '../routes/authRoutes.js'
 import quotationRoutes from '../routes/quotationRoutes.js'
@@ -15,9 +16,11 @@ export function createApp({ clientUrl = process.env.CLIENT_URL || 'http://localh
   app.use(express.json({ limit: '1mb' }))
 
   app.get('/api/health', (_request, response) => {
-    response.json({
-      status: 'ok',
+    const databaseConnected = mongoose.connection.readyState === 1
+    response.status(databaseConnected ? 200 : 503).json({
+      status: databaseConnected ? 'ok' : 'unavailable',
       service: 'fixforward-api',
+      database: databaseConnected ? 'connected' : 'disconnected',
     })
   })
 

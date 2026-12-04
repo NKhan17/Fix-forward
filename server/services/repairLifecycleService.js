@@ -16,9 +16,12 @@ function repairNotFound() {
 
 export async function updateRepairProgress(userId, repairRequestId, status, note = '') {
   return withTransaction(async (session) => {
-    const provider = await Provider.findOne({ owner: userId }).session(session)
+    const provider = await Provider.findOne({
+      owner: userId,
+      verificationStatus: 'verified',
+    }).session(session)
     if (!provider) {
-      throw new AppError('Provider profile not found', 403, 'PROVIDER_PROFILE_REQUIRED')
+      throw new AppError('A verified provider profile is required to update repairs', 403, 'PROVIDER_NOT_VERIFIED')
     }
 
     const repair = await RepairRequest.findById(repairRequestId).session(session)

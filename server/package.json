@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "verify:atlas": "node scripts/verifyAtlas.js",
+    "verify:cloudinary": "node scripts/verifyCloudinary.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

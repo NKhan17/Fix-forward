@@ -30,7 +30,9 @@ You can also run each app separately with `npm run dev:client` or `npm run dev:s
 
 ## Environment variables
 
-See the frontend and backend `.env.example` files for the development configuration. Set `MONGODB_URI` to your MongoDB Atlas connection string and `JWT_SECRET` to a random secret with at least 32 characters. `PORT`, `CLIENT_URL`, and `JWT_EXPIRES_IN` have development defaults. To enable repair image uploads, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `server/.env`. These credentials are used by the backend only; do not add them to frontend environment files.
+See the frontend and backend `.env.example` files for safe development placeholders. Server startup validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and Cloudinary configuration. Production requires an HTTPS `CLIENT_URL` containing only the frontend origin, a JWT secret of at least 32 characters, and all three Cloudinary credentials. Cloudinary credentials and `MONGODB_URI` must remain server-side.
+
+The client uses a Bearer JWT stored in browser local storage; it does not use cookies. Set `VITE_API_URL` to the Render API URL on Vercel. Serve both sites over HTTPS in production.
 
 ## Backend API
 
@@ -47,6 +49,8 @@ All endpoints other than registration, login, and health require `Authorization:
 - `GET /api/admin/overview` — admin-only counts of actual users, providers, pending providers, and repairs.
 - `GET /api/admin/providers/pending` — admin-only list of providers awaiting review; owner password data is excluded.
 - `PATCH /api/admin/providers/:providerId/verification` — admin-only decision using `{"decision":"approve"}` or `{"decision":"reject","reason":"..."}`. A decision is recorded with its reviewer and timestamp. Public admin registration is disabled.
+
+There are no default admin credentials and no public admin sign-up. Provision the initial administrator through a controlled database operation; never promote an account from an untrusted request.
 
 ### Repairs and quotations
 
@@ -90,6 +94,64 @@ curl -X POST http://localhost:5000/api/repairs/<repair-id>/quotations \
 
 Run all backend tests with `npm test --workspace server`. Tests use in-memory MongoDB; the workflow tests run against a single-node replica set to exercise transactions and do not require Atlas credentials.
 
+## Production deployment preparation
+
+### MongoDB Atlas
+
+1. Use an Atlas cluster that supports transactions and create a database user with only the required read/write access to the FixForward database.
+2. Allow the Render service's outbound IP addresses in Atlas Network Access. Avoid opening Atlas to all IPs unless you have deliberately accepted that risk.
+3. Configure `MONGODB_URI` as a Render secret/environment variable; do not put it in Vercel.
+4. To run the isolated live connectivity/persistence check, provide `MONGODB_URI` through the process environment and run:
+
+   ```sh
+   npm run verify:atlas --workspace server
+   ```
+
+   This command does not load `.env` files. It inserts and reads one uniquely identified document in `fixforward_phase6_checks`, then deletes only that document and verifies its removal. If cleanup cannot be confirmed, it prints the exact record ID for manual cleanup.
+
+### Render backend
+
+Create a Node web service from the repository with the repository root as its root directory:
+
+- Build command: `npm ci`
+- Start command: `npm run start --workspace server`
+- Health check path: `/api/health`
+
+Set these Render environment variables:
+
+- `NODE_ENV=production`
+- `CLIENT_URL=https://<your-vercel-domain>` (origin only, no path or trailing slash)
+- `MONGODB_URI` (Atlas connection string)
+- `JWT_SECRET` (random value, at least 32 characters)
+- `JWT_EXPIRES_IN=7d` (or another supported duration)
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+
+Render supplies `PORT` at runtime; the server listens on it automatically. Set `NODE_VERSION` to `22` in Render if the service's runtime settings do not already select Node 22.
+
+### Vercel frontend
+
+Create a Vercel project from the same repository with the repository root as its root directory. Select Node 22 in the project settings. The checked-in `vercel.json` runs `npm ci`, builds the client workspace, publishes `client/dist`, and rewrites SPA routes to `index.html`.
+
+Set this Vercel environment variable for Production (and Preview only if you intend preview builds to use a backend):
+
+- `VITE_API_URL=https://<your-render-service>.onrender.com/api`
+
+After Vercel assigns the production domain, set the exact HTTPS origin as Render's `CLIENT_URL`. If you change the frontend domain, update `CLIENT_URL` and redeploy the backend.
+
+### Controlled live Cloudinary check
+
+The Cloudinary verification command consumes `MONGODB_URI`, `JWT_SECRET`, and the three Cloudinary variables already present in its process; it does not read `.env` files or print credentials:
+
+```sh
+npm run verify:cloudinary --workspace server
+```
+
+It creates a uniquely named temporary customer, starts the existing authenticated upload endpoint locally, uploads a tiny PNG through that endpoint, retrieves the returned HTTPS URL, derives and checks the asset ID within `fixforward/repair-requests/`, then deletes only that exact asset and temporary customer. No repair request or existing account is modified. If cleanup is not confirmed, it reports the exact item ID for manual cleanup. Run it from a secure terminal or deployment shell where the required variables are already configured. Do not pass credentials as command-line arguments or paste them into chat.
+
+No hosting services are created or deployed by this repository.
+
 Example customer registration:
 
 ```sh
@@ -128,4 +190,4 @@ curl http://localhost:5000/api/auth/me \
 
 ## Current scope
 
-The application includes the Phase 1 project setup, Phase 2 authentication foundation, Phase 3 transactional repair workflow, and Phase 4 frontend/API integration, provider verification, and secure Cloudinary image uploads. Cloudinary uploads require the three server-side credentials listed above. External production deployment and reviews are not included in this phase.
+The application includes Phases 1–5 and production deployment configuration for Vercel, Render, MongoDB Atlas, and Cloudinary. Live Atlas and Cloudinary checks are opt-in commands and must be run only in an environment where the corresponding production credentials are securely available. The project is not deployed by these instructions.

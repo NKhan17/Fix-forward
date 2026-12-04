@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import express from 'express'
+import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -139,6 +140,16 @@ describe('authentication API', () => {
     const invalidToken = await request(app)
       .get('/api/auth/me')
       .set('Authorization', 'Bearer invalid-token')
+    const expiredToken = jwt.sign(
+      {
+        sub: customerRegistration.body.user._id,
+        exp: Math.floor(Date.now() / 1000) - 1,
+      },
+      process.env.JWT_SECRET,
+    )
+    const expired = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${expiredToken}`)
     const forbidden = await request(roleApp)
       .get('/admin-only')
       .set('Authorization', `Bearer ${customerRegistration.body.token}`)
@@ -158,8 +169,30 @@ describe('authentication API', () => {
 
     assert.equal(noToken.status, 401)
     assert.equal(invalidToken.status, 401)
+    assert.equal(expired.status, 401)
+    assert.equal(expired.body.error.code, 'INVALID_TOKEN')
     assert.equal(forbidden.status, 403)
     assert.equal(allowed.status, 200)
     assert.deepEqual(allowed.body, { access: 'granted' })
+  })
+
+  it('reports database readiness and applies the configured CORS origin', async () => {
+    const health = await request(app).get('/api/health')
+    const allowedOrigin = await request(app)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173')
+    const deniedOrigin = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://untrusted.example')
+
+    assert.equal(health.status, 200)
+    assert.deepEqual(health.body, {
+      status: 'ok',
+      service: 'fixforward-api',
+      database: 'connected',
+    })
+    assert.equal(allowedOrigin.headers['access-control-allow-origin'], 'http://localhost:5173')
+    assert.equal(deniedOrigin.headers['access-control-allow-origin'], 'http://localhost:5173')
+    assert.notEqual(deniedOrigin.headers['access-control-allow-origin'], 'https://untrusted.example')
   })
 })

@@ -30,7 +30,10 @@ export const register = asyncHandler(async (request, response) => {
       try {
         await User.deleteOne({ _id: user._id })
       } catch (rollbackError) {
-        console.error('Could not roll back a provider account after profile creation failed', rollbackError)
+        console.error('Could not roll back a provider account after profile creation failed', {
+          name: rollbackError?.name || 'Error',
+          code: rollbackError?.code,
+        })
       }
       throw error
     }

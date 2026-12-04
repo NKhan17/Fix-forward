@@ -32,7 +32,10 @@ export function errorHandler(error, _request, response, _next) {
   const isExpectedError = normalizedError instanceof AppError
 
   if (!isExpectedError) {
-    console.error(error)
+    console.error('Unhandled API error', {
+      name: error?.name || 'Error',
+      code: error?.code,
+    })
   }
 
   const responseBody = {

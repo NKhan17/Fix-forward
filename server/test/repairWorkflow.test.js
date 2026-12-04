@@ -381,6 +381,48 @@ describe('repair and quotation workflow', () => {
     assert.equal(afterCancel.body.quotations[0].status, 'CLOSED')
   })
 
+  it('blocks quote acceptance and progress after provider verification is revoked', async () => {
+    const customer = await registerCustomer()
+    const provider = await registerProvider()
+    const repair = await createRepair(customer)
+    const quotation = await submitQuote(provider, repair._id)
+    assert.equal(quotation.status, 201)
+
+    await Provider.updateOne(
+      { _id: provider.provider._id },
+      { $set: { verificationStatus: 'rejected' } },
+    )
+
+    const acceptance = await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${quotation.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    assert.equal(acceptance.status, 403)
+    assert.equal(acceptance.body.error.code, 'PROVIDER_NOT_VERIFIED')
+
+    const secondRepair = await createRepair(customer, { title: 'Second battery issue' })
+    await Provider.updateOne(
+      { _id: provider.provider._id },
+      { $set: { verificationStatus: 'verified' } },
+    )
+    const secondQuote = await submitQuote(provider, secondRepair._id)
+    const accepted = await request(app)
+      .post(`/api/repairs/${secondRepair._id}/quotations/${secondQuote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    assert.equal(accepted.status, 200)
+
+    await Provider.updateOne(
+      { _id: provider.provider._id },
+      { $set: { verificationStatus: 'rejected' } },
+    )
+    const progress = await request(app)
+      .patch(`/api/repairs/${secondRepair._id}/status`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ status: 'REPAIRING' })
+
+    assert.equal(progress.status, 403)
+    assert.equal(progress.body.error.code, 'PROVIDER_NOT_VERIFIED')
+  })
+
   it('accepts only one quotation under concurrent attempts and closes competitors', async () => {
     const customer = await registerCustomer()
     const firstProvider = await registerProvider()

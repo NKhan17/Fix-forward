@@ -5,6 +5,10 @@ dist/
 **/dist/
 coverage/
 
+# Deployment metadata
+.vercel/
+**/.vercel/
+
 # Environment files (keep examples tracked)
 .env
 .env.*
