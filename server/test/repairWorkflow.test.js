@@ -1,0 +1,415 @@
+import assert from 'node:assert/strict'
+import mongoose from 'mongoose'
+import { after, before, beforeEach, describe, it } from 'node:test'
+import { MongoMemoryReplSet } from 'mongodb-memory-server'
+import request from 'supertest'
+import { connectDatabase } from '../config/db.js'
+import Provider from '../models/Provider.js'
+import Quotation from '../models/Quotation.js'
+import RepairRequest from '../models/RepairRequest.js'
+import RepairUpdate from '../models/RepairUpdate.js'
+import User from '../models/User.js'
+import { createApp } from '../src/app.js'
+
+const repairInput = {
+  deviceCategory: 'laptops',
+  brand: 'Lenovo',
+  model: 'ThinkPad X1',
+  issueCategory: 'battery',
+  description: 'The battery drains quickly while the laptop is idle.',
+  images: ['https://images.example.com/device.jpg'],
+  location: {
+    city: 'Springfield',
+    region: 'Northside',
+    country: 'US',
+    postalCode: '01103',
+  },
+}
+
+const quoteInput = {
+  estimatedCost: 125,
+  estimatedCompletionDays: 3,
+  diagnosis: 'Battery capacity is degraded and needs replacement.',
+  proposedSolution: 'Replace the battery and run a charging cycle test.',
+  warrantyDays: 90,
+}
+
+describe('repair and quotation workflow', () => {
+  let database
+  let app
+
+  before(async () => {
+    process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
+    process.env.JWT_EXPIRES_IN = '1h'
+    database = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+    await connectDatabase(database.getUri())
+    await Promise.all([
+      User.init(),
+      Provider.init(),
+      RepairRequest.init(),
+      Quotation.init(),
+      RepairUpdate.init(),
+    ])
+    app = createApp()
+  })
+
+  after(async () => {
+    await mongoose.disconnect()
+    await database.stop()
+  })
+
+  beforeEach(async () => {
+    await Promise.all([
+      User.deleteMany({}),
+      Provider.deleteMany({}),
+      RepairRequest.deleteMany({}),
+      Quotation.deleteMany({}),
+      RepairUpdate.deleteMany({}),
+    ])
+  })
+
+  async function registerCustomer(email = 'customer@example.com') {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Repair Customer', email, password: 'secure-password-123' })
+    assert.equal(response.status, 201, JSON.stringify(response.body))
+    return { token: response.body.token, user: response.body.user }
+  }
+
+  async function registerProvider({
+    email = 'provider@example.com',
+    categories = ['laptops'],
+    areas = ['Northside'],
+    verified = true,
+  } = {}) {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({
+        name: 'Repair Provider',
+        email,
+        password: 'secure-password-123',
+        role: 'provider',
+        businessName: `${email.split('@')[0]} Repairs`,
+        serviceCategories: categories,
+        serviceAreas: areas,
+      })
+    assert.equal(response.status, 201, JSON.stringify(response.body))
+
+    const provider = await Provider.findOne({ owner: response.body.user._id })
+    if (verified) {
+      provider.verificationStatus = 'verified'
+      await provider.save()
+    }
+
+    return {
+      token: response.body.token,
+      user: response.body.user,
+      provider,
+    }
+  }
+
+  async function createRepair(customer, changes = {}) {
+    const response = await request(app)
+      .post('/api/repairs')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ ...repairInput, ...changes })
+    assert.equal(response.status, 201, JSON.stringify(response.body))
+    return response.body.repair
+  }
+
+  async function submitQuote(provider, repairId, changes = {}) {
+    return request(app)
+      .post(`/api/repairs/${repairId}/quotations`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ ...quoteInput, ...changes })
+  }
+
+  it('creates customer-owned requests and shows providers only matching open work', async () => {
+    const customer = await registerCustomer()
+    const otherCustomer = await registerCustomer('other-customer@example.com')
+    const laptopProvider = await registerProvider()
+    const phoneProvider = await registerProvider({
+      email: 'phone-provider@example.com',
+      categories: ['smartphones'],
+    })
+    const outsideAreaProvider = await registerProvider({
+      email: 'outside-provider@example.com',
+      areas: ['Westside'],
+    })
+    const pendingProvider = await registerProvider({
+      email: 'pending-provider@example.com',
+      verified: false,
+    })
+
+    const laptopRepair = await createRepair(customer)
+    const phoneRepair = await createRepair(customer, {
+      deviceCategory: 'smartphones',
+      brand: 'Apple',
+      model: 'iPhone 15',
+      issueCategory: 'screen',
+    })
+
+    const ownRequests = await request(app)
+      .get('/api/repairs')
+      .set('Authorization', `Bearer ${customer.token}`)
+    const foreignRequest = await request(app)
+      .get(`/api/repairs/${laptopRepair._id}`)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+    const providerRequestList = await request(app)
+      .get('/api/repairs')
+      .set('Authorization', `Bearer ${laptopProvider.token}`)
+    const laptopOpen = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${laptopProvider.token}`)
+    const phoneOpen = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${phoneProvider.token}`)
+    const outsideOpen = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${outsideAreaProvider.token}`)
+    const pendingOpen = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${pendingProvider.token}`)
+
+    assert.equal(ownRequests.status, 200)
+    assert.equal(ownRequests.body.repairs.length, 2)
+    assert.equal(foreignRequest.status, 404)
+    assert.equal(providerRequestList.status, 403)
+    assert.deepEqual(laptopOpen.body.repairs.map((repair) => repair._id), [laptopRepair._id])
+    assert.deepEqual(phoneOpen.body.repairs.map((repair) => repair._id), [phoneRepair._id])
+    assert.equal(outsideOpen.body.repairs.length, 0)
+    assert.equal(pendingOpen.status, 403)
+    assert.equal(laptopOpen.body.repairs[0].customer, undefined)
+    assert.equal(laptopOpen.body.repairs[0].location.postalCode, undefined)
+  })
+
+  it('validates repair input and allows editing or cancellation only while eligible', async () => {
+    const customer = await registerCustomer()
+    const invalid = await request(app)
+      .post('/api/repairs')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ ...repairInput, images: ['http://insecure.example.com/image.jpg'] })
+    const repair = await createRepair(customer)
+    const edited = await request(app)
+      .patch(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ description: 'Updated: the battery drains in under an hour.' })
+    const cancelled = await request(app)
+      .post(`/api/repairs/${repair._id}/cancel`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const lateEdit = await request(app)
+      .patch(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ brand: 'Different brand' })
+
+    assert.equal(invalid.status, 400)
+    assert.equal(edited.status, 200)
+    assert.equal(edited.body.repair.description, 'Updated: the battery drains in under an hour.')
+    assert.equal(cancelled.status, 200)
+    assert.equal(cancelled.body.repair.status, 'CANCELLED')
+    assert.equal(lateEdit.status, 409)
+
+    const details = await request(app)
+      .get(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    assert.deepEqual(
+      details.body.updates.map((update) => [update.fromStatus, update.toStatus]),
+      [[null, 'REPORTED'], ['REPORTED', 'CANCELLED']],
+    )
+  })
+
+  it('creates verified-provider quotations, blocks duplicates, and scopes comparison', async () => {
+    const customer = await registerCustomer()
+    const otherCustomer = await registerCustomer('other@example.com')
+    const verifiedProvider = await registerProvider()
+    const pendingProvider = await registerProvider({
+      email: 'pending@example.com',
+      verified: false,
+    })
+    const outsideCategoryProvider = await registerProvider({
+      email: 'phone@example.com',
+      categories: ['smartphones'],
+    })
+    const repair = await createRepair(customer)
+
+    const pendingQuote = await submitQuote(pendingProvider, repair._id)
+    const outsideCategoryQuote = await submitQuote(outsideCategoryProvider, repair._id)
+    const invalidQuote = await submitQuote(verifiedProvider, repair._id, { estimatedCost: -1 })
+    const firstQuote = await submitQuote(verifiedProvider, repair._id)
+    const duplicateQuote = await submitQuote(verifiedProvider, repair._id)
+    const comparison = await request(app)
+      .get(`/api/repairs/${repair._id}/quotations`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const foreignComparison = await request(app)
+      .get(`/api/repairs/${repair._id}/quotations`)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+    const providerComparison = await request(app)
+      .get(`/api/repairs/${repair._id}/quotations`)
+      .set('Authorization', `Bearer ${verifiedProvider.token}`)
+    const providerQuotations = await request(app)
+      .get('/api/repairs/my-quotations')
+      .set('Authorization', `Bearer ${verifiedProvider.token}`)
+    const customerProviderQuotations = await request(app)
+      .get('/api/repairs/my-quotations')
+      .set('Authorization', `Bearer ${customer.token}`)
+    const cancelled = await request(app)
+      .post(`/api/repairs/${repair._id}/cancel`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const afterCancel = await request(app)
+      .get(`/api/repairs/${repair._id}/quotations`)
+      .set('Authorization', `Bearer ${customer.token}`)
+
+    assert.equal(pendingQuote.status, 403)
+    assert.equal(outsideCategoryQuote.status, 403)
+    assert.equal(invalidQuote.status, 400)
+    assert.equal(firstQuote.status, 201)
+    assert.equal(duplicateQuote.status, 409)
+    assert.equal(comparison.status, 200)
+    assert.equal(comparison.body.quotations.length, 1)
+    assert.equal(comparison.body.quotations[0].provider.owner, undefined)
+    assert.equal(foreignComparison.status, 404)
+    assert.equal(providerComparison.status, 403)
+    assert.equal(providerQuotations.status, 200)
+    assert.equal(providerQuotations.body.quotations.length, 1)
+    assert.equal(providerQuotations.body.quotations[0].repairRequest._id, repair._id)
+    assert.equal(customerProviderQuotations.status, 403)
+    assert.equal(cancelled.body.repair.status, 'CANCELLED')
+    assert.equal(afterCancel.body.quotations[0].status, 'CLOSED')
+  })
+
+  it('accepts only one quotation under concurrent attempts and closes competitors', async () => {
+    const customer = await registerCustomer()
+    const firstProvider = await registerProvider()
+    const secondProvider = await registerProvider({
+      email: 'second-provider@example.com',
+      areas: ['Springfield'],
+    })
+    const otherCustomer = await registerCustomer('other@example.com')
+    const repair = await createRepair(customer)
+    const firstQuote = await submitQuote(firstProvider, repair._id, { estimatedCost: 100 })
+    const secondQuote = await submitQuote(secondProvider, repair._id, { estimatedCost: 140 })
+    assert.equal(firstQuote.status, 201)
+    assert.equal(secondQuote.status, 201)
+
+    const unauthorizedAccept = await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${firstQuote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+    assert.equal(unauthorizedAccept.status, 404)
+
+    const attempts = await Promise.all([
+      request(app)
+        .post(`/api/repairs/${repair._id}/quotations/${firstQuote.body.quotation._id}/accept`)
+        .set('Authorization', `Bearer ${customer.token}`),
+      request(app)
+        .post(`/api/repairs/${repair._id}/quotations/${secondQuote.body.quotation._id}/accept`)
+        .set('Authorization', `Bearer ${customer.token}`),
+    ])
+
+    assert.deepEqual(attempts.map((result) => result.status).sort(), [200, 409])
+
+    const winner = attempts.find((result) => result.status === 200).body
+    const storedRepair = await RepairRequest.findById(repair._id)
+    const storedQuotes = await Quotation.find({ repairRequest: repair._id })
+    assert.equal(storedRepair.status, 'ACCEPTED')
+    assert.equal(storedRepair.acceptedQuotation.toString(), winner.quotation._id)
+    assert.equal(storedRepair.selectedProvider.toString(), winner.quotation.provider.toString())
+    assert.equal(storedQuotes.filter((quote) => quote.status === 'ACCEPTED').length, 1)
+    assert.equal(storedQuotes.filter((quote) => quote.status === 'CLOSED').length, 1)
+  })
+
+  it('enforces lifecycle permissions, records chronological status updates, and confirms collection', async () => {
+    const customer = await registerCustomer()
+    const otherCustomer = await registerCustomer('other-customer@example.com')
+    const selectedProvider = await registerProvider()
+    const otherProvider = await registerProvider({ email: 'other-provider@example.com' })
+    const repair = await createRepair(customer)
+    const quotation = await submitQuote(selectedProvider, repair._id)
+    const accepted = await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${quotation.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    assert.equal(accepted.status, 200)
+    const assignedToSelected = await request(app)
+      .get('/api/repairs/assigned')
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+    const assignedToOther = await request(app)
+      .get('/api/repairs/assigned')
+      .set('Authorization', `Bearer ${otherProvider.token}`)
+    assert.equal(assignedToSelected.body.repairs.length, 1)
+    assert.equal(assignedToSelected.body.repairs[0].customer, undefined)
+    assert.equal(assignedToSelected.body.repairs[0].acceptedQuotation.estimatedCost, quoteInput.estimatedCost)
+    assert.equal(assignedToOther.body.repairs.length, 0)
+
+    const otherProviderProgress = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${otherProvider.token}`)
+      .send({ status: 'REPAIRING' })
+    const customerProgress = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ status: 'REPAIRING' })
+    const invalidSkip = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+      .send({ status: 'READY' })
+    const earlyCollection = await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const repairing = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+      .send({ status: 'REPAIRING', note: 'Replacement part installed.' })
+    const ready = await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+      .send({ status: 'READY', note: 'Repair tested and ready for collection.' })
+    const foreignCollection = await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+    const providerCollection = await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+    const collected = await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ note: 'Collected from the repair shop.' })
+
+    assert.equal(otherProviderProgress.status, 403)
+    assert.equal(customerProgress.status, 403)
+    assert.equal(invalidSkip.status, 409)
+    assert.equal(earlyCollection.status, 409)
+    assert.equal(repairing.status, 200)
+    assert.equal(ready.status, 200)
+    assert.equal(foreignCollection.status, 404)
+    assert.equal(providerCollection.status, 403)
+    assert.equal(collected.status, 200)
+    assert.equal(collected.body.repair.status, 'COLLECTED')
+
+    const details = await request(app)
+      .get(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const customerHistory = await request(app)
+      .get('/api/repairs/history')
+      .set('Authorization', `Bearer ${customer.token}`)
+    const providerHistory = await request(app)
+      .get('/api/repairs/history')
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+    const otherProviderHistory = await request(app)
+      .get('/api/repairs/history')
+      .set('Authorization', `Bearer ${otherProvider.token}`)
+
+    assert.deepEqual(
+      details.body.updates.map((update) => update.toStatus),
+      ['REPORTED', 'QUOTED', 'ACCEPTED', 'REPAIRING', 'READY', 'COLLECTED'],
+    )
+    assert.equal(details.body.updates[3].note, 'Replacement part installed.')
+    assert.equal(details.body.updates[5].note, 'Collected from the repair shop.')
+    assert.equal(customerHistory.body.repairs[0].status, 'COLLECTED')
+    assert.equal(customerHistory.body.repairs[0].updates.length, 6)
+    assert.equal(providerHistory.body.repairs.length, 1)
+    assert.equal(otherProviderHistory.body.repairs.length, 0)
+    const assignedAfterCollection = await request(app)
+      .get('/api/repairs/assigned')
+      .set('Authorization', `Bearer ${selectedProvider.token}`)
+    assert.equal(assignedAfterCollection.body.repairs.length, 0)
+  })
+})

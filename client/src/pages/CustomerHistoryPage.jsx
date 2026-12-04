@@ -1,0 +1,59 @@
+import { ArrowUpRight, History } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import RepairCard from '../components/RepairCard'
+import { EmptyState, ErrorState, LoadingState } from '../components/StateViews'
+import api from '../services/api'
+import { getErrorMessage } from '../utils/errors'
+
+export default function CustomerHistoryPage() {
+  const [repairs, setRepairs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const { data } = await api.get('/repairs/history')
+      setRepairs(data.repairs)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  return (
+    <div>
+      <div className="mb-7">
+        <p className="text-sm font-medium text-[#63806a]">Your repair journey</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Repair history</h1>
+        <p className="mt-2 text-sm text-[#78857b]">A record of requests and their progress.</p>
+      </div>
+      {error && <div className="mb-5"><ErrorState message={error} onRetry={load} /></div>}
+      {loading ? <LoadingState label="Loading your repair history…" /> : repairs.length ? (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {repairs.map((repair) => (
+            <div key={repair._id}>
+              <RepairCard repair={repair} to={`/customer/repairs/${repair._id}`} action="View timeline" />
+              {repair.updates?.length > 0 && (
+                <p className="mx-2 mt-2 inline-flex items-center gap-1 text-xs text-[#849087]">
+                  <History aria-hidden="true" size={13} /> {repair.updates.length} status updates · last {new Date(repair.updates[repair.updates.length - 1].createdAt).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          action={<Link className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#2f6b49]" to="/customer/repairs/new">Create your first request <ArrowUpRight aria-hidden="true" size={15} /></Link>}
+          description="Requests and their status history will stay available here."
+          title="Your history is waiting"
+        />
+      )}
+    </div>
+  )
+}
