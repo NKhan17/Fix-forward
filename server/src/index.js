@@ -17,6 +17,7 @@ startServer().catch((error) => {
   console.error('Failed to start FixForward API', {
     name: error?.name || 'Error',
     code: error?.code,
+    message: error instanceof Error ? error.message : String(error),
   })
   process.exitCode = 1
 })

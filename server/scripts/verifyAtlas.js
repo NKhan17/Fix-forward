@@ -28,7 +28,8 @@ if (!uri) {
     console.log('Atlas connection and disposable record read succeeded.')
   } catch (error) {
     failed = true
-    console.error(`Atlas check failed (${error?.name || 'Error'}). Check Atlas network access and database permissions.`)
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`Atlas check failed (${error?.name || 'Error'}): ${message}. Check Atlas network access and database permissions.`)
   } finally {
     if (inserted && connection.db) {
       try {
