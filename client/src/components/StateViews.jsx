@@ -2,8 +2,8 @@ import { AlertCircle, LoaderCircle } from 'lucide-react'
 
 export function LoadingState({ label = 'Loading…' }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-16 text-sm font-medium text-[#66756b]">
-      <LoaderCircle aria-hidden="true" className="animate-spin text-[#287052]" size={20} />
+    <div className="flex items-center justify-center gap-3 py-16 text-sm font-medium text-[var(--slate-600)]">
+      <LoaderCircle aria-hidden="true" className="animate-spin text-[var(--royal-800)]" size={20} />
       {label}
     </div>
   )
@@ -29,9 +29,9 @@ export function ErrorState({ message, onRetry }) {
 
 export function EmptyState({ title, description, action }) {
   return (
-    <div className="rounded-2xl border border-dashed border-[#d6e0d6] bg-white/70 px-6 py-10 text-center">
-      <h3 className="font-semibold text-[#2c3b32]">{title}</h3>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#748077]">{description}</p>
+    <div className="rounded-2xl border border-dashed border-[var(--slate-200)] surface-raised px-6 py-10 text-center">
+      <h3 className="font-semibold text-[var(--slate-800)]">{title}</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--slate-600)]">{description}</p>
       {action}
     </div>
   )

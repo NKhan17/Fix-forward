@@ -55,11 +55,11 @@ export default function CustomerDashboard() {
     <div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-[#63806a]">Your repair space</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Welcome, {user?.name?.split(' ')[0]}</h1>
-          <p className="mt-2 text-sm text-[#78857b]">Your devices, updates, and repair choices in one place.</p>
+          <p className="text-sm font-medium text-[var(--slate-600)]">Your repair space</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Welcome, {user?.name?.split(' ')[0]}</h1>
+          <p className="mt-2 text-sm text-[var(--slate-600)]">Your devices, updates, and repair choices in one place.</p>
         </div>
-        <Link className="inline-flex items-center gap-2 rounded-xl bg-[#205b45] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#174b38]" to="/customer/repairs/new">
+        <Link className="inline-flex items-center gap-2 rounded-xl bg-[var(--royal-800)] px-4 py-3 text-sm font-semibold text-on-brand transition hover:bg-[var(--navy-950)]" to="/customer/repairs/new">
           <Plus aria-hidden="true" size={17} /> Create repair request
         </Link>
       </div>
@@ -78,7 +78,7 @@ export default function CustomerDashboard() {
 
           <section className="mt-10">
             <SectionHeading
-              action={<Link className="inline-flex items-center gap-1 text-sm font-semibold text-[#2f6b49]" to="/customer/history">View history <ArrowRight aria-hidden="true" size={15} /></Link>}
+              action={<Link className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--royal-700)]" to="/customer/history">View history <ArrowRight aria-hidden="true" size={15} /></Link>}
               description="Follow each request from report to collection."
               title="Your repairs"
             />
@@ -90,7 +90,7 @@ export default function CustomerDashboard() {
               </div>
             ) : (
               <EmptyState
-                action={<Link className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#205b45] px-4 py-2.5 text-sm font-semibold text-white" to="/customer/repairs/new">Create a request <ArrowRight aria-hidden="true" size={15} /></Link>}
+                action={<Link className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--royal-800)] px-4 py-2.5 text-sm font-semibold text-on-brand" to="/customer/repairs/new">Create a request <ArrowRight aria-hidden="true" size={15} /></Link>}
                 description="When you report a device issue, its status and updates will appear here."
                 title="No active repair requests yet"
               />
@@ -102,17 +102,17 @@ export default function CustomerDashboard() {
             {pendingQuotes.length ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {pendingQuotes.map((quotation) => (
-                  <article className="rounded-2xl border border-[#e4eae2] bg-white p-5" key={quotation._id}>
+                  <article className="rounded-2xl border border-[var(--slate-200)] surface-card p-5" key={quotation._id}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-[#849087]">{quotation.repair.title || `${quotation.repair.brand} ${quotation.repair.model}`}</p>
-                        <h3 className="mt-1 font-semibold text-[#2d4335]">{quotation.provider?.businessName || 'Local repair provider'}</h3>
+                        <p className="text-xs font-medium uppercase tracking-wide text-[var(--slate-500)]">{quotation.repair.title || `${quotation.repair.brand} ${quotation.repair.model}`}</p>
+                        <h3 className="mt-1 font-semibold text-[var(--royal-800)]">{quotation.provider?.businessName || 'Local repair provider'}</h3>
                         <div className="mt-2"><ProviderRating rating={quotation.provider?.rating} /></div>
                       </div>
-                      <span className="text-lg font-semibold text-[#286344]">{Number(quotation.estimatedCost).toLocaleString()}</span>
+                      <span className="text-lg font-semibold text-[var(--royal-800)]">{Number(quotation.estimatedCost).toLocaleString()}</span>
                     </div>
-                    <p className="mt-3 text-sm text-[#718076]">{quotation.estimatedCompletionDays} days · {quotation.warrantyDays} warranty days</p>
-                    <Link className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#2f6b49]" to={`/customer/repairs/${quotation.repair._id}`}>
+                    <p className="mt-3 text-sm text-[var(--slate-600)]">{quotation.estimatedCompletionDays} days · {quotation.warrantyDays} warranty days</p>
+                    <Link className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[var(--royal-700)]" to={`/customer/repairs/${quotation.repair._id}`}>
                       Compare quote <ArrowRight aria-hidden="true" size={15} />
                     </Link>
                   </article>
@@ -125,7 +125,7 @@ export default function CustomerDashboard() {
 
           {completedRepairs.length > 0 && (
             <section className="mt-10">
-              <SectionHeading action={<Link className="text-sm font-semibold text-[#2f6b49]" to="/customer/history">All history <ArrowRight aria-hidden="true" className="inline" size={15} /></Link>} title="Recently completed" />
+              <SectionHeading action={<Link className="text-sm font-semibold text-[var(--royal-700)]" to="/customer/history">All history <ArrowRight aria-hidden="true" className="inline" size={15} /></Link>} title="Recently completed" />
               <div className="grid gap-4 xl:grid-cols-2">
                 {completedRepairs.slice(0, 2).map((repair) => (
                   <RepairCard key={repair._id} repair={repair} to={`/customer/repairs/${repair._id}`} action="View history" />

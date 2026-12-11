@@ -10,11 +10,11 @@ export default function ProtectedRoute({ roles }) {
   if (authError) {
     return (
       <main className="grid min-h-screen place-items-center px-5">
-        <div className="max-w-md rounded-3xl border border-[#dfe8df] bg-white p-8 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-[#23372e]">We couldn’t verify your session</h1>
-          <p className="mt-2 text-sm text-[#68776d]">{authError}</p>
+        <div className="max-w-md rounded-3xl border border-[var(--sky-300)] surface-card p-8 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[var(--navy-950)]">We couldn’t verify your session</h1>
+          <p className="mt-2 text-sm text-[var(--slate-600)]">{authError}</p>
           <button
-            className="mt-6 rounded-xl bg-[#205b45] px-5 py-3 text-sm font-semibold text-white"
+            className="mt-6 rounded-xl bg-[var(--royal-800)] px-5 py-3 text-sm font-semibold text-on-brand"
             onClick={() => refreshUser().catch(() => {})}
             type="button"
           >

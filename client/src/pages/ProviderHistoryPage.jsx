@@ -28,9 +28,9 @@ export default function ProviderHistoryPage() {
   return (
     <div>
       <div className="mb-7">
-        <p className="text-sm font-medium text-[#63806a]">Completed work</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Repair history</h1>
-        <p className="mt-2 text-sm text-[#78857b]">Jobs collected by customers from your business.</p>
+        <p className="text-sm font-medium text-[var(--slate-600)]">Completed work</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Repair history</h1>
+        <p className="mt-2 text-sm text-[var(--slate-600)]">Jobs collected by customers from your business.</p>
       </div>
       {error && <div className="mb-5"><ErrorState message={error} onRetry={load} /></div>}
       {loading ? <LoadingState label="Loading completed repairs…" /> : repairs.length ? (
@@ -38,8 +38,8 @@ export default function ProviderHistoryPage() {
           {repairs.map((repair) => (
             <div key={repair._id}>
               <RepairCard repair={repair} />
-              <p className="mx-2 mt-2 inline-flex items-center gap-1.5 text-xs text-[#728076]"><CheckCircle2 aria-hidden="true" className="text-[#4d835d]" size={14} /> Collected · {new Date(repair.updatedAt).toLocaleDateString()}</p>
-              {repair.customer?.name && <p className="mx-2 mt-1 text-xs text-[#849087]">Customer: {repair.customer.name}</p>}
+              <p className="mx-2 mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--slate-600)]"><CheckCircle2 aria-hidden="true" className="text-[var(--royal-600)]" size={14} /> Collected · {new Date(repair.updatedAt).toLocaleDateString()}</p>
+              {repair.customer?.name && <p className="mx-2 mt-1 text-xs text-[var(--slate-500)]">Customer: {repair.customer.name}</p>}
             </div>
           ))}
         </div>

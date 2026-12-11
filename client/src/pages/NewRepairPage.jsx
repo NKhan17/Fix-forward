@@ -179,26 +179,26 @@ export default function NewRepairPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link className="inline-flex items-center gap-2 text-sm font-medium text-[#68786c] hover:text-[#205b45]" to="/customer">
+      <Link className="inline-flex items-center gap-2 text-sm font-medium text-[var(--slate-600)] hover:text-[var(--royal-800)]" to="/customer">
         <ArrowLeft aria-hidden="true" size={16} /> Back to overview
       </Link>
       <div className="mt-5">
-        <p className="text-sm font-medium text-[#63806a]">Start with the details</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Create a repair request</h1>
-        <p className="mt-2 text-sm leading-6 text-[#78857b]">Share enough for local repair providers to understand the issue and prepare a useful quote.</p>
+        <p className="text-sm font-medium text-[var(--slate-600)]">Start with the details</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Create a repair request</h1>
+        <p className="mt-2 text-sm leading-6 text-[var(--slate-600)]">Share enough for local repair providers to understand the issue and prepare a useful quote.</p>
       </div>
 
-      <form className="mt-7 space-y-7 rounded-3xl border border-[#e4eae2] bg-white p-5 shadow-sm sm:p-8" onSubmit={submit}>
+      <form className="mt-7 space-y-7 rounded-3xl border border-[var(--slate-200)] surface-card p-5 shadow-sm sm:p-8" onSubmit={submit}>
         {error && <ErrorState message={error} />}
 
         <fieldset>
-          <legend className="text-sm font-semibold text-[#3d5143]">Device category</legend>
+          <legend className="text-sm font-semibold text-[var(--slate-800)]">Device category</legend>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {[
               ['laptops', 'Laptop'],
               ['smartphones', 'Smartphone'],
             ].map(([value, label]) => (
-              <button className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${values.deviceCategory === value ? 'border-[#4f8663] bg-[#eff5ee] text-[#2c6243]' : 'border-[#e1e8e0] text-[#6d7a70] hover:bg-[#fafbf9]'}`} key={value} onClick={() => update('deviceCategory', value)} type="button">
+              <button className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${values.deviceCategory === value ? 'border-[var(--royal-600)] surface-soft text-[var(--royal-800)]' : 'border-[var(--slate-200)] text-[var(--slate-600)] hover:bg-[var(--surface-raised)]'}`} key={value} onClick={() => update('deviceCategory', value)} type="button">
                 {label}
               </button>
             ))}
@@ -206,25 +206,25 @@ export default function NewRepairPage() {
         </fieldset>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <label className="block text-sm font-medium text-[#405247] sm:col-span-2">
+          <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">
             Issue title
             <input className="form-input" maxLength={120} onChange={(event) => update('title', event.target.value)} placeholder="e.g. Battery drains very quickly" required value={values.title} />
           </label>
-          <label className="block text-sm font-medium text-[#405247]">
+          <label className="block text-sm font-medium text-[var(--slate-800)]">
             Brand
             <input className="form-input" maxLength={80} onChange={(event) => update('brand', event.target.value)} required value={values.brand} />
           </label>
-          <label className="block text-sm font-medium text-[#405247]">
+          <label className="block text-sm font-medium text-[var(--slate-800)]">
             Model
             <input className="form-input" maxLength={120} onChange={(event) => update('model', event.target.value)} required value={values.model} />
           </label>
-          <label className="block text-sm font-medium text-[#405247] sm:col-span-2">
+          <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">
             Issue category
             <select className="form-input" onChange={(event) => update('issueCategory', event.target.value)} value={values.issueCategory}>
               {issueCategories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <label className="block text-sm font-medium text-[#405247] sm:col-span-2">
+          <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">
             Detailed description
             <textarea className="form-input min-h-32 resize-y" maxLength={2000} minLength={10} onChange={(event) => update('description', event.target.value)} placeholder="When did the problem start? What have you noticed?" required value={values.description} />
           </label>
@@ -232,25 +232,25 @@ export default function NewRepairPage() {
 
         <section>
           <div className="flex items-start gap-3">
-            <ImagePlus aria-hidden="true" className="mt-0.5 text-[#568061]" size={19} />
+            <ImagePlus aria-hidden="true" className="mt-0.5 text-[var(--royal-600)]" size={19} />
             <div>
-              <h2 className="text-sm font-semibold text-[#3d5143]">Device photos <span className="font-normal text-[#89958b]">(optional)</span></h2>
-              <p className="mt-1 text-xs leading-5 text-[#859187]">Up to five JPEG, PNG, or WebP images, 5 MB each. Uploads use your authenticated account.</p>
+              <h2 className="text-sm font-semibold text-[var(--slate-800)]">Device photos <span className="font-normal text-[var(--slate-500)]">(optional)</span></h2>
+              <p className="mt-1 text-xs leading-5 text-[var(--slate-500)]">Up to five JPEG, PNG, or WebP images, 5 MB each. Uploads use your authenticated account.</p>
             </div>
           </div>
-          <label className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#cbdacb] bg-[#fafcf9] px-5 py-7 text-center transition hover:border-[#79a283] ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
-            {uploading ? <LoaderCircle aria-hidden="true" className="animate-spin text-[#3f7654]" size={23} /> : <UploadCloud aria-hidden="true" className="text-[#4d7b5b]" size={23} />}
-            <span className="mt-2 text-sm font-semibold text-[#42614a]">{uploading ? 'Uploading image…' : 'Choose device images'}</span>
-            <span className="mt-1 text-xs text-[#8b978d]">Images are uploaded securely before the request is submitted.</span>
+          <label className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--sky-300)] surface-soft px-5 py-7 text-center transition hover:border-[var(--blue-700)] ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
+            {uploading ? <LoaderCircle aria-hidden="true" className="animate-spin text-[var(--royal-700)]" size={23} /> : <UploadCloud aria-hidden="true" className="text-[var(--royal-700)]" size={23} />}
+            <span className="mt-2 text-sm font-semibold text-[var(--royal-700)]">{uploading ? 'Uploading image…' : 'Choose device images'}</span>
+            <span className="mt-1 text-xs text-[var(--slate-500)]">Images are uploaded securely before the request is submitted.</span>
             <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading || images.length >= 5} multiple onChange={uploadSelectedFiles} type="file" />
           </label>
           {images.length > 0 && (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {images.map((image) => (
-                <figure className="relative overflow-hidden rounded-xl border border-[#e1e8e0]" key={image.url}>
+                <figure className="relative overflow-hidden rounded-xl border border-[var(--slate-200)]" key={image.url}>
                   <img alt={image.name} className="h-28 w-full object-cover" src={image.url} />
-                  <figcaption className="truncate px-3 py-2 text-xs text-[#67766b]">{image.name}</figcaption>
-                  <button aria-label={`Remove ${image.name}`} className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg bg-white/95 text-[#8c4b43] shadow-sm" onClick={() => setImages((current) => current.filter((entry) => entry.url !== image.url))} type="button">
+                  <figcaption className="truncate px-3 py-2 text-xs text-[var(--slate-600)]">{image.name}</figcaption>
+                  <button aria-label={`Remove ${image.name}`} className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg surface-card text-[#8c4b43] shadow-sm" onClick={() => setImages((current) => current.filter((entry) => entry.url !== image.url))} type="button">
                     <Trash2 aria-hidden="true" size={15} />
                   </button>
                 </figure>
@@ -259,38 +259,38 @@ export default function NewRepairPage() {
           )}
         </section>
 
-        <section className="rounded-2xl bg-[#f2f7f1] p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-[#3d5143]">Where should the repair happen?</h2>
-          <p className="mt-1 text-xs leading-5 text-[#718076]">Choose your saved address or enter a different location for this repair. Your full address is hidden from providers browsing open requests and shared only with the selected provider.</p>
-          {profileWarning && <p className="mt-3 rounded-lg bg-white px-3 py-2 text-xs leading-5 text-[#78653a]" role="status">{profileWarning}</p>}
-          {profileLoading && <p className="mt-3 text-xs text-[#728177]">Checking for a saved address…</p>}
+        <section className="rounded-2xl surface-soft p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-[var(--slate-800)]">Where should the repair happen?</h2>
+          <p className="mt-1 text-xs leading-5 text-[var(--slate-600)]">Choose your saved address or enter a different location for this repair. Your full address is hidden from providers browsing open requests and shared only with the selected provider.</p>
+          {profileWarning && <p className="mt-3 rounded-lg surface-card px-3 py-2 text-xs leading-5 text-[#78653a]" role="status">{profileWarning}</p>}
+          {profileLoading && <p className="mt-3 text-xs text-[var(--slate-600)]">Checking for a saved address…</p>}
           <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" disabled={profileLoading}>
             {savedAddress && (
-              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'saved' ? 'border-[#6c9b76] bg-white text-[#315b3d]' : 'border-[#dce7dc] bg-white/70 text-[#647368]'}`}>
-                <input checked={addressChoice === 'saved'} className="mt-0.5 accent-[#286344]" onChange={chooseSavedAddress} type="radio" />
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'saved' ? 'border-[var(--blue-700)] surface-card text-[var(--royal-800)]' : 'border-[var(--sky-300)] surface-raised text-[var(--slate-600)]'}`}>
+                <input checked={addressChoice === 'saved'} className="mt-0.5 accent-[var(--royal-800)]" onChange={chooseSavedAddress} type="radio" />
                 <span><span className="block font-semibold">Use my saved address</span><span className="mt-1 block text-xs leading-5">{savedAddress.houseBuilding}, {savedAddress.streetArea}, {savedAddress.city}</span></span>
               </label>
             )}
-            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'custom' ? 'border-[#6c9b76] bg-white text-[#315b3d]' : 'border-[#dce7dc] bg-white/70 text-[#647368]'}`}>
-              <input checked={addressChoice === 'custom'} className="mt-0.5 accent-[#286344]" onChange={chooseCustomAddress} type="radio" />
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'custom' ? 'border-[var(--blue-700)] surface-card text-[var(--royal-800)]' : 'border-[var(--sky-300)] surface-raised text-[var(--slate-600)]'}`}>
+              <input checked={addressChoice === 'custom'} className="mt-0.5 accent-[var(--royal-800)]" onChange={chooseCustomAddress} type="radio" />
               <span><span className="block font-semibold">Enter a different address</span><span className="mt-1 block text-xs leading-5">Use a repair-specific location without changing your profile.</span></span>
             </label>
           </fieldset>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">House / building<input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('houseBuilding', event.target.value)} required value={values.houseBuilding} /></label>
-            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">Street / area<input className="form-input" disabled={addressChoice === 'saved'} maxLength={160} minLength={2} onChange={(event) => update('streetArea', event.target.value)} required value={values.streetArea} /></label>
-            <label className="block text-sm font-medium text-[#405247]">City<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('city', event.target.value)} required value={values.city} /></label>
-            <label className="block text-sm font-medium text-[#405247]">State / region<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('region', event.target.value)} required value={values.region} /></label>
-            <label className="block text-sm font-medium text-[#405247]">Country<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('country', event.target.value)} required value={values.country} /></label>
-            <label className="block text-sm font-medium text-[#405247]">PIN / postal code<input className="form-input" disabled={addressChoice === 'saved'} maxLength={20} minLength={3} onChange={(event) => update('postalCode', event.target.value)} required value={values.postalCode} /></label>
-            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">Landmark <span className="font-normal text-[#89958b]">(optional)</span><input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('landmark', event.target.value)} value={values.landmark} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">House / building<input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('houseBuilding', event.target.value)} required value={values.houseBuilding} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">Street / area<input className="form-input" disabled={addressChoice === 'saved'} maxLength={160} minLength={2} onChange={(event) => update('streetArea', event.target.value)} required value={values.streetArea} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)]">City<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('city', event.target.value)} required value={values.city} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)]">State / region<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('region', event.target.value)} required value={values.region} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)]">Country<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('country', event.target.value)} required value={values.country} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)]">PIN / postal code<input className="form-input" disabled={addressChoice === 'saved'} maxLength={20} minLength={3} onChange={(event) => update('postalCode', event.target.value)} required value={values.postalCode} /></label>
+            <label className="block text-sm font-medium text-[var(--slate-800)] sm:col-span-2">Landmark <span className="font-normal text-[var(--slate-500)]">(optional)</span><input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('landmark', event.target.value)} value={values.landmark} /></label>
           </div>
-          <p className="mt-3 rounded-lg bg-white/75 px-3 py-2 text-xs leading-5 text-[#647368]">Before submitting: {values.houseBuilding || 'Your address'} · {values.city || 'City'}, {values.region || 'State/region'} will be saved specifically to this request. Providers see only the general service area until you accept a quote.</p>
+          <p className="mt-3 rounded-lg surface-raised px-3 py-2 text-xs leading-5 text-[var(--slate-600)]">Before submitting: {values.houseBuilding || 'Your address'} · {values.city || 'City'}, {values.region || 'State/region'} will be saved specifically to this request. Providers see only the general service area until you accept a quote.</p>
         </section>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-[#edf0eb] pt-5 sm:flex-row sm:justify-end">
-          <Link className="rounded-xl border border-[#dce5dc] px-5 py-3 text-center text-sm font-semibold text-[#5e6e62] hover:bg-[#f7f9f6]" to="/customer">Cancel</Link>
-          <button className="rounded-xl bg-[#205b45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#174b38] disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting || uploading || profileLoading} type="submit">
+        <div className="flex flex-col-reverse gap-3 border-t border-[var(--slate-200)] pt-5 sm:flex-row sm:justify-end">
+          <Link className="rounded-xl border border-[var(--slate-200)] px-5 py-3 text-center text-sm font-semibold text-[var(--slate-600)] hover:bg-[var(--surface-raised)]" to="/customer">Cancel</Link>
+          <button className="rounded-xl bg-[var(--royal-800)] px-5 py-3 text-sm font-semibold text-on-brand transition hover:bg-[var(--navy-950)] disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting || uploading || profileLoading} type="submit">
             {submitting ? 'Submitting request…' : 'Submit repair request'}
           </button>
         </div>

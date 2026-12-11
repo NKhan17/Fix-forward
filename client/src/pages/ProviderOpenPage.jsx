@@ -36,12 +36,12 @@ export default function ProviderOpenPage() {
   return (
     <div>
       <div className="mb-7">
-        <p className="text-sm font-medium text-[#63806a]">Matched to your categories and service areas</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Open repair requests</h1>
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[#78857b]"><MapPin aria-hidden="true" size={15} /> Relevant local opportunities, not a public directory.</p>
+        <p className="text-sm font-medium text-[var(--slate-600)]">Matched to your categories and service areas</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Open repair requests</h1>
+        <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[var(--slate-600)]"><MapPin aria-hidden="true" size={15} /> Relevant local opportunities, not a public directory.</p>
       </div>
       {user?.provider?.verificationStatus !== 'verified' && (
-        <p className="mb-5 rounded-xl border border-[#eadfbd] bg-[#fbf7eb] px-4 py-3 text-sm text-[#78653a]">
+        <p className="mb-5 rounded-xl border border-[#eadfbd] surface-accent px-4 py-3 text-sm text-[#78653a]">
           Your provider application is {user?.provider?.verificationStatus || 'not available'}. You must be verified to view open requests and submit quotations.
         </p>
       )}
@@ -51,7 +51,7 @@ export default function ProviderOpenPage() {
           {repairs.map((repair) => <RepairCard key={repair._id} repair={repair} to={`/provider/requests/${repair._id}`} action="Review and quote" />)}
         </div>
       ) : (
-        <EmptyState description="When customers report devices in your service categories and areas, matching requests will be listed here." title="No matching open requests" action={<Link className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[#2f6b49]" to="/provider">Back to overview <ArrowRight aria-hidden="true" size={15} /></Link>} />
+        <EmptyState description="When customers report devices in your service categories and areas, matching requests will be listed here." title="No matching open requests" action={<Link className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-[var(--royal-700)]" to="/provider">Back to overview <ArrowRight aria-hidden="true" size={15} /></Link>} />
       )}
     </div>
   )

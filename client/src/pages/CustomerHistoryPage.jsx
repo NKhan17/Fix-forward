@@ -29,9 +29,9 @@ export default function CustomerHistoryPage() {
   return (
     <div>
       <div className="mb-7">
-        <p className="text-sm font-medium text-[#63806a]">Your repair journey</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[#24382c]">Repair history</h1>
-        <p className="mt-2 text-sm text-[#78857b]">A record of requests and their progress.</p>
+        <p className="text-sm font-medium text-[var(--slate-600)]">Your repair journey</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Repair history</h1>
+        <p className="mt-2 text-sm text-[var(--slate-600)]">A record of requests and their progress.</p>
       </div>
       {error && <div className="mb-5"><ErrorState message={error} onRetry={load} /></div>}
       {loading ? <LoadingState label="Loading your repair history…" /> : repairs.length ? (
@@ -40,7 +40,7 @@ export default function CustomerHistoryPage() {
             <div key={repair._id}>
               <RepairCard repair={repair} to={`/customer/repairs/${repair._id}`} action="View timeline" />
               {repair.status === 'COLLECTED' && repair.selectedProvider && (
-                <Link className="mx-2 mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#2f6b49]" to={`/customer/repairs/${repair._id}`}>
+                <Link className="mx-2 mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[var(--royal-700)]" to={`/customer/repairs/${repair._id}`}>
                   {repair.review ? (
                     <>
                       <Star aria-hidden="true" className="fill-[#d4a638] text-[#d4a638]" size={15} />
@@ -55,7 +55,7 @@ export default function CustomerHistoryPage() {
                 </Link>
               )}
               {repair.updates?.length > 0 && (
-                <p className="mx-2 mt-2 inline-flex items-center gap-1 text-xs text-[#849087]">
+                <p className="mx-2 mt-2 inline-flex items-center gap-1 text-xs text-[var(--slate-500)]">
                   <History aria-hidden="true" size={13} /> {repair.updates.length} status updates · last {new Date(repair.updates[repair.updates.length - 1].createdAt).toLocaleDateString()}
                 </p>
               )}
@@ -64,7 +64,7 @@ export default function CustomerHistoryPage() {
         </div>
       ) : (
         <EmptyState
-          action={<Link className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#2f6b49]" to="/customer/repairs/new">Create your first request <ArrowUpRight aria-hidden="true" size={15} /></Link>}
+          action={<Link className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--royal-700)]" to="/customer/repairs/new">Create your first request <ArrowUpRight aria-hidden="true" size={15} /></Link>}
           description="Requests and their status history will stay available here."
           title="Your history is waiting"
         />
