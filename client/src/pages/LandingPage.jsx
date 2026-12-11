@@ -32,7 +32,7 @@ export default function LandingPage() {
   const partnerPath = user ? dashboardPath(user.role) : '/register?role=provider'
 
   return (
-    <div className="overflow-hidden bg-[#fbfcf9] text-[#24352b]">
+    <div className="landing-page overflow-hidden text-[#24352b]">
       <header className="border-b border-[#e8ece5]">
         <nav aria-label="Main navigation" className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex items-center justify-between gap-5 py-4">
@@ -73,7 +73,7 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28" id="home">
+        <section className="landing-hero relative mx-auto grid max-w-7xl items-center gap-14 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.05fr_0.95fr] lg:py-28" id="home">
           <div className="relative z-10">
             <p className="inline-flex items-center gap-2 rounded-full border border-[#dce9dc] bg-[#f0f5ef] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#477153]">
               <Leaf aria-hidden="true" size={15} /> A repair-first community
@@ -128,7 +128,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="border-y border-[#e9eee7] bg-white" id="how-it-works">
+        <section className="border-y border-[#dfeade] bg-[#f4f8f2]" id="how-it-works">
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#548063]">Simple by design</p>
@@ -159,7 +159,7 @@ export default function LandingPage() {
               ))}
             </ul>
           </div>
-          <div className="rounded-[1.75rem] bg-[#edf3eb] p-7 sm:p-9">
+          <div className="rounded-[1.75rem] bg-gradient-to-br from-[#e7f2e8] via-[#edf3eb] to-[#dcece0] p-7 shadow-[0_24px_70px_-52px_rgba(27,73,50,0.5)] sm:p-9">
             <span className="grid size-12 place-items-center rounded-2xl bg-white text-[#417353]"><Wrench aria-hidden="true" size={22} /></span>
             <p className="mt-7 text-xs font-semibold uppercase tracking-[0.16em] text-[#548063]">For local repair businesses</p>
             <h3 className="mt-3 text-2xl font-semibold tracking-tight text-[#2b4434]">Meet customers ready to repair.</h3>
@@ -170,7 +170,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="bg-[#f3f5ef]">
+        <section className="bg-gradient-to-br from-[#e6f0e5] via-[#f2f6ef] to-[#edf4ee]">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 sm:px-8 sm:py-24 md:grid-cols-[0.8fr_1.2fr]">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#548063]">Good for your gear, gentler on the planet</p>

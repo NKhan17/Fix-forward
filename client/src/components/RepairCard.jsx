@@ -1,6 +1,7 @@
 import { ArrowUpRight, Laptop, Smartphone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import StatusBadge from './StatusBadge'
+import ProviderRating from './ProviderRating'
 
 export default function RepairCard({ repair, to, action = 'View details' }) {
   const DeviceIcon = repair.deviceCategory === 'smartphones' ? Smartphone : Laptop
@@ -17,6 +18,9 @@ export default function RepairCard({ repair, to, action = 'View details' }) {
       <h3 className="mt-4 font-semibold text-[#2c4033]">{title}</h3>
       <p className="mt-1 text-sm text-[#7b887e]">{repair.brand} {repair.model} · {repair.issueCategory?.replaceAll('_', ' ')}</p>
       <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#68776d]">{repair.description}</p>
+      {repair.selectedProvider?.rating && (
+        <div className="mt-3"><ProviderRating rating={repair.selectedProvider.rating} /></div>
+      )}
       <div className="mt-5 flex items-center justify-between border-t border-[#edf0eb] pt-4">
         <span className="text-xs text-[#8b978d]">{repair.location?.city}{repair.location?.region ? `, ${repair.location.region}` : ''}</span>
         {to && (

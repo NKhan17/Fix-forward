@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { getErrorMessage } from '../utils/errors'
 import { dashboardPath } from '../utils/routes'
 import { LoadingState } from '../components/StateViews'
+import PasswordField from '../components/PasswordField'
 
 export default function LoginPage() {
   const { user, loading, login } = useAuth()
@@ -62,10 +63,7 @@ export default function LoginPage() {
                 Email address
                 <input autoComplete="email" className="mt-2 w-full rounded-xl border border-[#dce5dc] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#a3ada4] focus:border-[#4e8764] focus:ring-4 focus:ring-[#4e8764]/10" onChange={(event) => setValues({ ...values, email: event.target.value })} required type="email" value={values.email} />
               </label>
-              <label className="block text-sm font-medium text-[#405247]">
-                Password
-                <input autoComplete="current-password" className="mt-2 w-full rounded-xl border border-[#dce5dc] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#a3ada4] focus:border-[#4e8764] focus:ring-4 focus:ring-[#4e8764]/10" onChange={(event) => setValues({ ...values, password: event.target.value })} required type="password" value={values.password} />
-              </label>
+              <PasswordField autoComplete="current-password" label="Password" onChange={(event) => setValues({ ...values, password: event.target.value })} required value={values.password} />
               <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#205b45] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#174b38] disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting} type="submit">
                 {submitting ? 'Signing in…' : 'Sign in'}
               </button>

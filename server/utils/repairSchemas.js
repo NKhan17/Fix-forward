@@ -19,6 +19,9 @@ const locationSchema = z
     region: z.string().trim().min(2).max(100),
     country: z.string().trim().min(2).max(100),
     postalCode: z.string().trim().max(20).optional(),
+    houseBuilding: z.string().trim().min(1).max(120).optional(),
+    streetArea: z.string().trim().min(2).max(160).optional(),
+    landmark: z.string().trim().max(120).optional(),
   })
   .strict()
 

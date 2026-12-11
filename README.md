@@ -44,6 +44,14 @@ All endpoints other than registration, login, and health require `Authorization:
 - `POST /api/auth/login` — return a JWT for valid credentials.
 - `GET /api/auth/me` — return the authenticated user's profile.
 
+### Customer profile
+
+- `GET /api/profile` — customer reads their own account details and private saved address.
+- `PATCH /api/profile` — customer updates their name, email, and/or structured saved address. Role and verification fields are not editable through this endpoint.
+- `POST /api/profile/reverse-geocode` — authenticated customer sends coordinates from an explicit browser location request and receives editable address fields. The endpoint does not save coordinates or profile changes.
+
+The current-location option uses the public OpenStreetMap Nominatim reverse-geocoding service through the backend (no API key or additional environment variable is required). Coordinates are sent to Nominatim only after the customer clicks the location button; the server rate-limits requests and temporarily caches lookups. The profile page credits OpenStreetMap contributors. Browser geolocation requires HTTPS or localhost.
+
 ### Provider verification and platform overview
 
 - `GET /api/admin/overview` — admin-only counts of actual users, providers, pending providers, and repairs.
@@ -54,10 +62,10 @@ There are no default admin credentials and no public admin sign-up. Provision th
 
 ### Repairs and quotations
 
-- `POST /api/repairs` — customer creates a request. Accepts category, brand, model, issue category, description, up to five HTTPS image URLs, and city/region/country location.
+- `POST /api/repairs` — customer creates a request. Accepts category, brand, model, issue category, description, up to five HTTPS image URLs, and a request-specific location. House/building, street/area, city, region, country, postal code, and optional landmark are stored with that repair.
 - `GET /api/repairs` — list the authenticated customer's requests.
-- `GET /api/repairs/open` — verified provider lists open requests matching their categories and service areas. Customer identifiers and postal codes are omitted.
-- `GET /api/repairs/assigned` — provider lists accepted/in-progress jobs assigned to their business, with quotation details and status timeline.
+- `GET /api/repairs/open` — verified provider lists open requests matching their categories and service areas. Customer identifiers, postal codes, and full street addresses are omitted.
+- `GET /api/repairs/assigned` — provider lists accepted/in-progress jobs assigned to their business, with the repair address, quotation details, and status timeline.
 - `GET /api/repairs/my-quotations` — provider lists their submitted quotations and associated repair request details.
 - `GET /api/repairs/history` — customer gets their requests and chronological updates; provider gets completed jobs assigned to their business.
 - `GET /api/repairs/:repairRequestId` — customer reads their request and update timeline.
@@ -68,11 +76,12 @@ There are no default admin credentials and no public admin sign-up. Provision th
 - `POST /api/repairs/:repairRequestId/quotations/:quotationId/accept` — owning customer accepts one quote. Competing quotes close.
 - `PATCH /api/repairs/:repairRequestId/status` — selected provider advances a repair to `REPAIRING` or `READY` and may add a note.
 - `POST /api/repairs/:repairRequestId/collection` — owning customer confirms collection from `READY`.
+- `POST /api/repairs/:repairRequestId/reviews` — owning customer submits one 1–5 star review after collection. Provider averages and review counts are aggregated from stored reviews.
 - `POST /api/uploads/images` — authenticated customer uploads one image using multipart field `image`; accepts JPEG, PNG, or WebP up to 5 MB and returns an HTTPS Cloudinary URL. Returns `503 CLOUDINARY_NOT_CONFIGURED` if server credentials are missing.
 
 The normal lifecycle is `REPORTED → QUOTED → ACCEPTED → REPAIRING → READY → COLLECTED`. Cancellation is a separate terminal path available only before quote acceptance. MongoDB transactions protect status changes, quote acceptance, and their history records; use a MongoDB Atlas deployment that supports transactions.
 
-The React client is available at `http://localhost:5173`. It provides a public landing page, customer and provider registration/login, role-protected dashboards, repair request and quotation flows, tracking, repair history, and admin provider verification. Data views use the API and show empty states when the database has no records.
+The React client is available at `http://localhost:5173`. It provides a public landing page, customer and provider registration/login, role-protected dashboards, customer profile and saved-address management, repair request and quotation flows, provider ratings, tracking, repair history, and admin provider verification. Data views use the API and show empty states when the database has no records.
 
 Example repair request:
 
@@ -190,4 +199,4 @@ curl http://localhost:5000/api/auth/me \
 
 ## Current scope
 
-The application includes Phases 1–5 and production deployment configuration for Vercel, Render, MongoDB Atlas, and Cloudinary. Live Atlas and Cloudinary checks are opt-in commands and must be run only in an environment where the corresponding production credentials are securely available. The project is not deployed by these instructions.
+The application includes Phases 1–7 and production deployment configuration for Vercel, Render, MongoDB Atlas, and Cloudinary. Live Atlas and Cloudinary checks are opt-in commands and must be run only in an environment where the corresponding production credentials are securely available. The project is not deployed by these instructions.

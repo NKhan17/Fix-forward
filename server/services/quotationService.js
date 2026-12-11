@@ -3,6 +3,7 @@ import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import AppError from '../utils/AppError.js'
+import { attachProviderRatings } from './reviewService.js'
 import withTransaction from './transaction.js'
 
 function repairNotFound() {
@@ -35,9 +36,10 @@ export async function listCustomerQuotations(customerId, repairRequestId) {
     throw repairNotFound()
   }
 
-  return Quotation.find({ repairRequest: repairRequestId })
+  const quotations = await Quotation.find({ repairRequest: repairRequestId })
     .populate('provider', 'businessName description serviceCategories')
     .sort({ estimatedCost: 1, createdAt: 1 })
+  return attachProviderRatings(quotations, 'provider')
 }
 
 export async function createQuotation(userId, repairRequestId, data) {

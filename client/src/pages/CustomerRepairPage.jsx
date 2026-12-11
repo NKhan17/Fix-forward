@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronDown, Image as ImageIcon, Pencil, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Image as ImageIcon, Pencil, ShieldCheck, Star, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import RepairTimeline from '../components/RepairTimeline'
@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
+import ProviderRating from '../components/ProviderRating'
 
 const issueCategories = ['screen', 'battery', 'charging', 'keyboard', 'camera', 'software', 'performance', 'water_damage', 'other']
 
@@ -49,6 +50,9 @@ export default function CustomerRepairPage() {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [review, setReview] = useState(null)
+  const [rating, setRating] = useState(0)
+  const [reviewComment, setReviewComment] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -60,6 +64,7 @@ export default function CustomerRepairPage() {
       ])
       setRepair(detailResponse.data.repair)
       setUpdates(detailResponse.data.updates)
+      setReview(detailResponse.data.review)
       setQuotations(quotationResponse.data.quotations)
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -95,6 +100,25 @@ export default function CustomerRepairPage() {
       await action()
       setNotice(successMessage)
       await load()
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function submitReview(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data } = await api.post(`/repairs/${repairRequestId}/reviews`, {
+        rating,
+        comment: reviewComment,
+      })
+      setReview(data.review)
+      setNotice('Thanks for sharing your repair experience.')
     } catch (requestError) {
       setError(getErrorMessage(requestError))
     } finally {
@@ -144,7 +168,7 @@ export default function CustomerRepairPage() {
               <>
                 <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-[#657369]">{repair.description}</p>
                 <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-                  <p><span className="text-[#87938a]">Location</span><br /><span className="font-medium text-[#405247]">{repair.location.city}, {repair.location.region}, {repair.location.country}</span></p>
+                  <p><span className="text-[#87938a]">Repair address</span><br /><span className="font-medium text-[#405247]">{[repair.location.houseBuilding, repair.location.streetArea, repair.location.city, repair.location.region, repair.location.postalCode].filter(Boolean).join(', ')}</span></p>
                   <p><span className="text-[#87938a]">Submitted</span><br /><span className="font-medium text-[#405247]">{new Date(repair.createdAt).toLocaleDateString()}</span></p>
                 </div>
               </>
@@ -189,6 +213,7 @@ export default function CustomerRepairPage() {
                       <div>
                         <h3 className="font-semibold text-[#304638]">{quotation.provider?.businessName || 'Repair provider'}</h3>
                         {quotation.provider?.description && <p className="mt-1 text-sm text-[#78857b]">{quotation.provider.description}</p>}
+                        <div className="mt-2"><ProviderRating rating={quotation.provider?.rating} /></div>
                       </div>
                       <div className="flex items-center gap-2">
                         {quotation.status !== 'OPEN' && <StatusBadge status={quotation.status} />}
@@ -229,6 +254,43 @@ export default function CustomerRepairPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-[#60806a]">Selected repair partner</p>
               <h2 className="mt-2 font-semibold text-[#304638]">{repair.selectedProvider.businessName}</h2>
               {repair.selectedProvider.description && <p className="mt-2 text-sm leading-6 text-[#718076]">{repair.selectedProvider.description}</p>}
+              <div className="mt-3"><ProviderRating rating={repair.selectedProvider.rating} /></div>
+            </section>
+          )}
+          {repair.status === 'COLLECTED' && repair.selectedProvider && (
+            <section className="rounded-2xl border border-[#dce9dc] bg-white p-5">
+              <h2 className="font-semibold text-[#304638]">Rate your repair</h2>
+              {review ? (
+                <div className="mt-3">
+                  <div aria-label={`Your rating: ${review.rating} out of 5 stars`} className="flex items-center gap-1 text-[#bd8d20]">
+                    {[1, 2, 3, 4, 5].map((value) => <Star aria-hidden="true" className={value <= review.rating ? 'fill-current' : ''} key={value} size={19} />)}
+                    <span className="ml-2 text-sm font-semibold text-[#405247]">{review.rating}/5</span>
+                  </div>
+                  {review.comment && <p className="mt-3 text-sm leading-6 text-[#68766c]">{review.comment}</p>}
+                  <p className="mt-3 text-xs text-[#728177]">Your rating has been submitted.</p>
+                </div>
+              ) : (
+                <form className="mt-3" onSubmit={submitReview}>
+                  <p className="text-sm leading-6 text-[#718076]">How was your experience with {repair.selectedProvider.businessName}?</p>
+                  <div aria-label="Choose a rating from 1 to 5 stars" className="mt-3 flex gap-1" role="radiogroup">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button
+                        aria-checked={rating === value}
+                        aria-label={`${value} ${value === 1 ? 'star' : 'stars'}`}
+                        className={`grid size-10 place-items-center rounded-lg transition ${rating >= value ? 'text-[#bd8d20]' : 'text-[#aeb8af] hover:text-[#bd8d20]'}`}
+                        key={value}
+                        onClick={() => setRating(value)}
+                        role="radio"
+                        type="button"
+                      >
+                        <Star aria-hidden="true" className={rating >= value ? 'fill-current' : ''} size={22} />
+                      </button>
+                    ))}
+                  </div>
+                  <label className="mt-3 block text-sm font-medium text-[#405247]">Comment <span className="font-normal text-[#89958b]">(optional)</span><textarea className="form-input min-h-20 resize-y" maxLength={1000} onChange={(event) => setReviewComment(event.target.value)} value={reviewComment} /></label>
+                  <button className="mt-4 rounded-xl bg-[#205b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#174b38] disabled:cursor-not-allowed disabled:opacity-60" disabled={!rating || saving} type="submit">{saving ? 'Submitting…' : 'Submit rating'}</button>
+                </form>
+              )}
             </section>
           )}
         </aside>

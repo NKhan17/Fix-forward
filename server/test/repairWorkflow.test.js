@@ -7,6 +7,7 @@ import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
 import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
+import Review from '../models/Review.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import User from '../models/User.js'
 import { createApp } from '../src/app.js'
@@ -48,6 +49,7 @@ describe('repair and quotation workflow', () => {
       Provider.init(),
       RepairRequest.init(),
       Quotation.init(),
+      Review.init(),
       RepairUpdate.init(),
     ])
     app = createApp()
@@ -64,6 +66,7 @@ describe('repair and quotation workflow', () => {
       Provider.deleteMany({}),
       RepairRequest.deleteMany({}),
       Quotation.deleteMany({}),
+      Review.deleteMany({}),
       RepairUpdate.deleteMany({}),
     ])
   })
@@ -557,5 +560,273 @@ describe('repair and quotation workflow', () => {
       .get('/api/repairs/assigned')
       .set('Authorization', `Bearer ${selectedProvider.token}`)
     assert.equal(assignedAfterCollection.body.repairs.length, 0)
+  })
+
+  it('lets customers manage only their profile and snapshots saved or custom repair addresses privately', async () => {
+    const customer = await registerCustomer()
+    const otherCustomer = await registerCustomer('other-address@example.com')
+    const provider = await registerProvider()
+    const address = {
+      houseBuilding: '14 Cedar House',
+      streetArea: 'Northside Lane',
+      city: 'Springfield',
+      state: 'Northside',
+      country: 'US',
+      pinCode: '01103',
+      landmark: 'Near the library',
+    }
+
+    const anonymousProfile = await request(app).get('/api/profile')
+    const initialProfile = await request(app)
+      .get('/api/profile')
+      .set('Authorization', `Bearer ${customer.token}`)
+    const savedProfile = await request(app)
+      .patch('/api/profile')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ name: 'Updated Customer', savedAddress: address })
+    const providerProfile = await request(app)
+      .get('/api/profile')
+      .set('Authorization', `Bearer ${provider.token}`)
+    const protectedFields = await request(app)
+      .patch('/api/profile')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ role: 'admin', verificationStatus: 'verified' })
+    const otherProfile = await request(app)
+      .get('/api/profile')
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+    const otherProfileEdit = await request(app)
+      .patch(`/api/profile/${customer.user._id}`)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+      .send({ name: 'Attempted edit' })
+    const savedRepair = await createRepair(customer, {
+      location: {
+        city: address.city,
+        region: address.state,
+        country: address.country,
+        postalCode: address.pinCode,
+        houseBuilding: address.houseBuilding,
+        streetArea: address.streetArea,
+        landmark: address.landmark,
+      },
+    })
+    const changedAddress = { ...address, houseBuilding: '99 New Address' }
+    await request(app)
+      .patch('/api/profile')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ savedAddress: changedAddress })
+    const savedRepairDetails = await request(app)
+      .get(`/api/repairs/${savedRepair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const customRepair = await createRepair(customer, {
+      location: {
+        city: 'Springfield',
+        region: 'Northside',
+        country: 'US',
+        houseBuilding: '2 Custom Court',
+        streetArea: 'Repair Street',
+      },
+    })
+    const openRequests = await request(app)
+      .get('/api/repairs/open')
+      .set('Authorization', `Bearer ${provider.token}`)
+    const quote = await submitQuote(provider, savedRepair._id)
+    const accepted = await request(app)
+      .post(`/api/repairs/${savedRepair._id}/quotations/${quote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    const assigned = await request(app)
+      .get('/api/repairs/assigned')
+      .set('Authorization', `Bearer ${provider.token}`)
+
+    assert.equal(anonymousProfile.status, 401)
+    assert.equal(providerProfile.status, 403)
+    assert.equal(initialProfile.status, 200)
+    assert.equal(initialProfile.body.user.savedAddress, null)
+    assert.equal(savedProfile.status, 200)
+    assert.deepEqual(savedProfile.body.user.savedAddress, address)
+    assert.equal(savedProfile.body.user.role, 'customer')
+    assert.equal(protectedFields.status, 400)
+    assert.equal(otherProfile.status, 200)
+    assert.equal(otherProfile.body.user.savedAddress, null)
+    assert.equal(otherProfileEdit.status, 404)
+    assert.equal(savedRepairDetails.body.repair.location.houseBuilding, address.houseBuilding)
+    assert.equal(savedRepairDetails.body.repair.location.streetArea, address.streetArea)
+    assert.equal(customRepair.location.houseBuilding, '2 Custom Court')
+    assert.equal(openRequests.status, 200)
+    assert.equal(openRequests.body.repairs.length, 2)
+    assert.equal(openRequests.body.repairs[0].location.houseBuilding, undefined)
+    assert.equal(openRequests.body.repairs[0].location.streetArea, undefined)
+    assert.equal(accepted.status, 200)
+    assert.equal(assigned.body.repairs[0].location.houseBuilding, address.houseBuilding)
+    assert.notEqual(savedRepairDetails.body.repair.location.houseBuilding, changedAddress.houseBuilding)
+  })
+
+  it('reverse-geocodes explicit coordinate lookups for customers without returning coordinates', async () => {
+    const customer = await registerCustomer()
+    const provider = await registerProvider()
+    const originalFetch = globalThis.fetch
+    const coordinates = { latitude: 42.12345, longitude: -71.54321 }
+    let requestUrl
+    let requestHeaders
+    let remoteRequests = 0
+
+    globalThis.fetch = async (url, options) => {
+      requestUrl = new URL(url)
+      requestHeaders = options.headers
+      remoteRequests += 1
+      return {
+        ok: true,
+        json: async () => ({
+          address: {
+            house_number: '18',
+            road: 'Maple Street',
+            city: 'Springfield',
+            state: 'Massachusetts',
+            country: 'United States',
+            postcode: '01103',
+          },
+        }),
+      }
+    }
+
+    try {
+      const anonymous = await request(app)
+        .post('/api/profile/reverse-geocode')
+        .send(coordinates)
+      const providerLookup = await request(app)
+        .post('/api/profile/reverse-geocode')
+        .set('Authorization', `Bearer ${provider.token}`)
+        .send(coordinates)
+      const invalidCoordinates = await request(app)
+        .post('/api/profile/reverse-geocode')
+        .set('Authorization', `Bearer ${customer.token}`)
+        .send({ ...coordinates, latitude: 91 })
+      const lookup = await request(app)
+        .post('/api/profile/reverse-geocode')
+        .set('Authorization', `Bearer ${customer.token}`)
+        .send(coordinates)
+      const cachedLookup = await request(app)
+        .post('/api/profile/reverse-geocode')
+        .set('Authorization', `Bearer ${customer.token}`)
+        .send(coordinates)
+
+      assert.equal(anonymous.status, 401)
+      assert.equal(providerLookup.status, 403)
+      assert.equal(invalidCoordinates.status, 400)
+      assert.equal(lookup.status, 200)
+      assert.deepEqual(lookup.body.address, {
+        houseBuilding: '18',
+        streetArea: 'Maple Street',
+        city: 'Springfield',
+        state: 'Massachusetts',
+        country: 'United States',
+        pinCode: '01103',
+        landmark: '',
+      })
+      assert.equal(lookup.body.latitude, undefined)
+      assert.equal(lookup.body.longitude, undefined)
+      assert.equal(lookup.body.attribution.url, 'https://www.openstreetmap.org/copyright')
+      assert.equal(requestUrl.hostname, 'nominatim.openstreetmap.org')
+      assert.equal(requestUrl.searchParams.get('lat'), String(coordinates.latitude))
+      assert.equal(requestUrl.searchParams.get('lon'), String(coordinates.longitude))
+      assert.match(requestHeaders['User-Agent'], /^FixForward\/1\.0/)
+      assert.equal(cachedLookup.status, 200)
+      assert.equal(remoteRequests, 1)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('accepts one valid review only from the customer of a collected repair and aggregates stored ratings', async () => {
+    const customer = await registerCustomer()
+    const otherCustomer = await registerCustomer('review-other@example.com')
+    const provider = await registerProvider()
+    const repair = await createRepair(customer)
+    const quote = await submitQuote(provider, repair._id)
+    const reviewPath = `/api/repairs/${repair._id}/reviews`
+    const beforeCollection = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ rating: 5 })
+    const foreignReview = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${otherCustomer.token}`)
+      .send({ rating: 5 })
+    const providerReview = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ rating: 5 })
+    const invalidRatings = await Promise.all([0, 6, 2.5].map((rating) =>
+      request(app)
+        .post(reviewPath)
+        .set('Authorization', `Bearer ${customer.token}`)
+        .send({ rating }),
+    ))
+    const attemptedProviderOverride = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ rating: 5, provider: new mongoose.Types.ObjectId().toString() })
+
+    await request(app)
+      .post(`/api/repairs/${repair._id}/quotations/${quote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ status: 'REPAIRING' })
+    await request(app)
+      .patch(`/api/repairs/${repair._id}/status`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ status: 'READY' })
+    await request(app)
+      .post(`/api/repairs/${repair._id}/collection`)
+      .set('Authorization', `Bearer ${customer.token}`)
+
+    const createdReview = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ rating: 2, comment: 'Quick and careful repair.' })
+    const duplicateReview = await request(app)
+      .post(reviewPath)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ rating: 5 })
+    const detail = await request(app)
+      .get(`/api/repairs/${repair._id}`)
+      .set('Authorization', `Bearer ${customer.token}`)
+
+    assert.equal(beforeCollection.status, 409)
+    assert.equal(foreignReview.status, 404)
+    assert.equal(providerReview.status, 403)
+    assert.deepEqual(invalidRatings.map((response) => response.status), [400, 400, 400])
+    assert.equal(attemptedProviderOverride.status, 400)
+    assert.equal(createdReview.status, 201)
+    assert.equal(createdReview.body.review.provider, provider.provider._id.toString())
+    assert.equal(duplicateReview.status, 409)
+    assert.equal(detail.body.review.rating, 2)
+
+    const secondRepair = await createRepair(customer, { title: 'Second completed repair' })
+    const secondQuote = await submitQuote(provider, secondRepair._id)
+    await request(app)
+      .post(`/api/repairs/${secondRepair._id}/quotations/${secondQuote.body.quotation._id}/accept`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    await request(app)
+      .patch(`/api/repairs/${secondRepair._id}/status`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ status: 'REPAIRING' })
+    await request(app)
+      .patch(`/api/repairs/${secondRepair._id}/status`)
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ status: 'READY' })
+    await request(app)
+      .post(`/api/repairs/${secondRepair._id}/collection`)
+      .set('Authorization', `Bearer ${customer.token}`)
+    await request(app)
+      .post(`/api/repairs/${secondRepair._id}/reviews`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ rating: 4 })
+    const quotations = await request(app)
+      .get(`/api/repairs/${secondRepair._id}/quotations`)
+      .set('Authorization', `Bearer ${customer.token}`)
+
+    assert.deepEqual(quotations.body.quotations[0].provider.rating, { average: 3, count: 2 })
   })
 })

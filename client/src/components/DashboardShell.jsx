@@ -1,4 +1,4 @@
-import { ArrowUpRight, ClipboardList, Clock3, CircleUserRound, FilePlus2, Gauge, Leaf, LogOut, Wrench } from 'lucide-react'
+import { ArrowUpRight, ClipboardList, Clock3, CircleUserRound, FilePlus2, Gauge, Leaf, LogOut, UserRound, Wrench } from 'lucide-react'
 import { NavLink, Outlet, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -17,10 +17,11 @@ export default function DashboardShell() {
           { label: 'Overview', to: '/customer', icon: Gauge },
           { label: 'New repair request', to: '/customer/repairs/new', icon: FilePlus2 },
           { label: 'Repair history', to: '/customer/history', icon: Clock3 },
+          { label: 'Profile & address', to: '/customer/profile', icon: UserRound },
         ]
 
   return (
-    <div className="min-h-screen bg-[#f6f7f2]">
+    <div className="dashboard-background min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#e4e9e1] bg-[#fbfcf9]/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
           <Link className="flex items-center gap-2.5" to="/">

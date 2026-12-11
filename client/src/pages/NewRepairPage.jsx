@@ -1,5 +1,5 @@
 import { ArrowLeft, ImagePlus, LoaderCircle, Trash2, UploadCloud } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ErrorState } from '../components/StateViews'
 import api from '../services/api'
@@ -28,6 +28,9 @@ const emptyValues = {
   region: '',
   country: '',
   postalCode: '',
+  houseBuilding: '',
+  streetArea: '',
+  landmark: '',
 }
 
 export default function NewRepairPage() {
@@ -37,9 +40,74 @@ export default function NewRepairPage() {
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [profileWarning, setProfileWarning] = useState('')
+  const [profileLoading, setProfileLoading] = useState(true)
+  const [savedAddress, setSavedAddress] = useState(null)
+  const [addressChoice, setAddressChoice] = useState('custom')
+
+  useEffect(() => {
+    let active = true
+    api.get('/profile')
+      .then(({ data }) => {
+        if (!active) return
+        const address = data.user.savedAddress
+        setSavedAddress(address)
+        if (address) {
+          setAddressChoice('saved')
+          setValues((current) => ({
+            ...current,
+            houseBuilding: address.houseBuilding,
+            streetArea: address.streetArea,
+            city: address.city,
+            region: address.state,
+            country: address.country,
+            postalCode: address.pinCode,
+            landmark: address.landmark || '',
+          }))
+        }
+      })
+      .catch((requestError) => {
+        if (active) setProfileWarning(`Could not load your saved address. You can still enter a repair-specific address. ${getErrorMessage(requestError)}`)
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   function update(field, value) {
     setValues((current) => ({ ...current, [field]: value }))
+  }
+
+  function chooseSavedAddress() {
+    if (!savedAddress) return
+    setAddressChoice('saved')
+    setValues((current) => ({
+      ...current,
+      houseBuilding: savedAddress.houseBuilding,
+      streetArea: savedAddress.streetArea,
+      city: savedAddress.city,
+      region: savedAddress.state,
+      country: savedAddress.country,
+      postalCode: savedAddress.pinCode,
+      landmark: savedAddress.landmark || '',
+    }))
+  }
+
+  function chooseCustomAddress() {
+    if (addressChoice === 'saved') {
+      setValues((current) => ({
+        ...current,
+        houseBuilding: '',
+        streetArea: '',
+        city: '',
+        region: '',
+        country: '',
+        postalCode: '',
+        landmark: '',
+      }))
+    }
+    setAddressChoice('custom')
   }
 
   async function uploadSelectedFiles(event) {
@@ -92,7 +160,10 @@ export default function NewRepairPage() {
         city: values.city,
         region: values.region,
         country: values.country,
-        ...(values.postalCode ? { postalCode: values.postalCode } : {}),
+        postalCode: values.postalCode,
+        houseBuilding: values.houseBuilding,
+        streetArea: values.streetArea,
+        ...(values.landmark ? { landmark: values.landmark } : {}),
       },
     }
 
@@ -188,32 +259,38 @@ export default function NewRepairPage() {
           )}
         </section>
 
-        <section>
-          <h2 className="text-sm font-semibold text-[#3d5143]">Where is the device?</h2>
-          <p className="mt-1 text-xs text-[#859187]">Your city and region help match the request to nearby service areas.</p>
+        <section className="rounded-2xl bg-[#f2f7f1] p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-[#3d5143]">Where should the repair happen?</h2>
+          <p className="mt-1 text-xs leading-5 text-[#718076]">Choose your saved address or enter a different location for this repair. Your full address is hidden from providers browsing open requests and shared only with the selected provider.</p>
+          {profileWarning && <p className="mt-3 rounded-lg bg-white px-3 py-2 text-xs leading-5 text-[#78653a]" role="status">{profileWarning}</p>}
+          {profileLoading && <p className="mt-3 text-xs text-[#728177]">Checking for a saved address…</p>}
+          <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" disabled={profileLoading}>
+            {savedAddress && (
+              <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'saved' ? 'border-[#6c9b76] bg-white text-[#315b3d]' : 'border-[#dce7dc] bg-white/70 text-[#647368]'}`}>
+                <input checked={addressChoice === 'saved'} className="mt-0.5 accent-[#286344]" onChange={chooseSavedAddress} type="radio" />
+                <span><span className="block font-semibold">Use my saved address</span><span className="mt-1 block text-xs leading-5">{savedAddress.houseBuilding}, {savedAddress.streetArea}, {savedAddress.city}</span></span>
+              </label>
+            )}
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${addressChoice === 'custom' ? 'border-[#6c9b76] bg-white text-[#315b3d]' : 'border-[#dce7dc] bg-white/70 text-[#647368]'}`}>
+              <input checked={addressChoice === 'custom'} className="mt-0.5 accent-[#286344]" onChange={chooseCustomAddress} type="radio" />
+              <span><span className="block font-semibold">Enter a different address</span><span className="mt-1 block text-xs leading-5">Use a repair-specific location without changing your profile.</span></span>
+            </label>
+          </fieldset>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-[#405247]">
-              City
-              <input className="form-input" maxLength={100} onChange={(event) => update('city', event.target.value)} required value={values.city} />
-            </label>
-            <label className="block text-sm font-medium text-[#405247]">
-              Region / area
-              <input className="form-input" maxLength={100} onChange={(event) => update('region', event.target.value)} required value={values.region} />
-            </label>
-            <label className="block text-sm font-medium text-[#405247]">
-              Country
-              <input className="form-input" maxLength={100} onChange={(event) => update('country', event.target.value)} required value={values.country} />
-            </label>
-            <label className="block text-sm font-medium text-[#405247]">
-              Postal code <span className="font-normal text-[#89958b]">(optional)</span>
-              <input className="form-input" maxLength={20} onChange={(event) => update('postalCode', event.target.value)} value={values.postalCode} />
-            </label>
+            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">House / building<input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('houseBuilding', event.target.value)} required value={values.houseBuilding} /></label>
+            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">Street / area<input className="form-input" disabled={addressChoice === 'saved'} maxLength={160} minLength={2} onChange={(event) => update('streetArea', event.target.value)} required value={values.streetArea} /></label>
+            <label className="block text-sm font-medium text-[#405247]">City<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('city', event.target.value)} required value={values.city} /></label>
+            <label className="block text-sm font-medium text-[#405247]">State / region<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('region', event.target.value)} required value={values.region} /></label>
+            <label className="block text-sm font-medium text-[#405247]">Country<input className="form-input" disabled={addressChoice === 'saved'} maxLength={100} onChange={(event) => update('country', event.target.value)} required value={values.country} /></label>
+            <label className="block text-sm font-medium text-[#405247]">PIN / postal code<input className="form-input" disabled={addressChoice === 'saved'} maxLength={20} minLength={3} onChange={(event) => update('postalCode', event.target.value)} required value={values.postalCode} /></label>
+            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">Landmark <span className="font-normal text-[#89958b]">(optional)</span><input className="form-input" disabled={addressChoice === 'saved'} maxLength={120} onChange={(event) => update('landmark', event.target.value)} value={values.landmark} /></label>
           </div>
+          <p className="mt-3 rounded-lg bg-white/75 px-3 py-2 text-xs leading-5 text-[#647368]">Before submitting: {values.houseBuilding || 'Your address'} · {values.city || 'City'}, {values.region || 'State/region'} will be saved specifically to this request. Providers see only the general service area until you accept a quote.</p>
         </section>
 
         <div className="flex flex-col-reverse gap-3 border-t border-[#edf0eb] pt-5 sm:flex-row sm:justify-end">
           <Link className="rounded-xl border border-[#dce5dc] px-5 py-3 text-center text-sm font-semibold text-[#5e6e62] hover:bg-[#f7f9f6]" to="/customer">Cancel</Link>
-          <button className="rounded-xl bg-[#205b45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#174b38] disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting || uploading} type="submit">
+          <button className="rounded-xl bg-[#205b45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#174b38] disabled:cursor-not-allowed disabled:opacity-60" disabled={submitting || uploading || profileLoading} type="submit">
             {submitting ? 'Submitting request…' : 'Submit repair request'}
           </button>
         </div>

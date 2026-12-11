@@ -1,6 +1,19 @@
 import bcrypt from 'bcrypt'
 import mongoose from 'mongoose'
 
+const savedAddressSchema = new mongoose.Schema(
+  {
+    houseBuilding: { type: String, required: true, trim: true, maxlength: 120 },
+    streetArea: { type: String, required: true, trim: true, maxlength: 160 },
+    city: { type: String, required: true, trim: true, maxlength: 100 },
+    state: { type: String, required: true, trim: true, maxlength: 100 },
+    country: { type: String, required: true, trim: true, maxlength: 100 },
+    pinCode: { type: String, required: true, trim: true, maxlength: 20 },
+    landmark: { type: String, trim: true, maxlength: 120, default: '' },
+  },
+  { _id: false },
+)
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -30,6 +43,7 @@ const userSchema = new mongoose.Schema(
       default: 'customer',
       required: true,
     },
+    savedAddress: { type: savedAddressSchema, default: null },
   },
   { timestamps: true },
 )

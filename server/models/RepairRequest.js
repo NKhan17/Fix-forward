@@ -16,6 +16,9 @@ const locationSchema = new mongoose.Schema(
     region: { type: String, required: true, trim: true, maxlength: 100 },
     country: { type: String, required: true, trim: true, maxlength: 100 },
     postalCode: { type: String, trim: true, maxlength: 20 },
+    houseBuilding: { type: String, trim: true, maxlength: 120 },
+    streetArea: { type: String, trim: true, maxlength: 160 },
+    landmark: { type: String, trim: true, maxlength: 120 },
   },
   { _id: false },
 )

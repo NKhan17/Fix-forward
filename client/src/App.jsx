@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import AdminDashboard from './pages/AdminDashboard'
 import CustomerDashboard from './pages/CustomerDashboard'
 import CustomerHistoryPage from './pages/CustomerHistoryPage'
+import CustomerProfilePage from './pages/CustomerProfilePage'
 import CustomerRepairPage from './pages/CustomerRepairPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -27,6 +28,7 @@ function App() {
           <Route element={<NewRepairPage />} path="/customer/repairs/new" />
           <Route element={<CustomerRepairPage />} path="/customer/repairs/:repairRequestId" />
           <Route element={<CustomerHistoryPage />} path="/customer/history" />
+          <Route element={<CustomerProfilePage />} path="/customer/profile" />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['provider']} />}>

@@ -3,6 +3,7 @@ import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import AppError from '../utils/AppError.js'
+import { attachProviderRatings, listCustomerReviews } from './reviewService.js'
 import withTransaction from './transaction.js'
 
 const progressTransitions = {
@@ -145,9 +146,19 @@ export async function getRepairHistory(userId, role) {
     updatesByRepair.set(key, history)
   }
 
-  return repairs.map((repair) => ({
+  const normalizedRepairs = repairs.map((repair) => ({
     ...repair.toObject(),
     updates: updatesByRepair.get(repair._id.toString()) ?? [],
+  }))
+  if (role !== 'customer') return normalizedRepairs
+
+  const [ratedRepairs, reviews] = await Promise.all([
+    attachProviderRatings(normalizedRepairs, 'selectedProvider'),
+    listCustomerReviews(userId, repairIds),
+  ])
+  return ratedRepairs.map((repair) => ({
+    ...repair,
+    review: reviews.get(repair._id.toString()) ?? null,
   }))
 }
 

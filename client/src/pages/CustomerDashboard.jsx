@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '../components/StateViews'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
+import ProviderRating from '../components/ProviderRating'
 
 const activeStatuses = new Set(['REPORTED', 'QUOTED', 'ACCEPTED', 'REPAIRING', 'READY'])
 
@@ -106,6 +107,7 @@ export default function CustomerDashboard() {
                       <div>
                         <p className="text-xs font-medium uppercase tracking-wide text-[#849087]">{quotation.repair.title || `${quotation.repair.brand} ${quotation.repair.model}`}</p>
                         <h3 className="mt-1 font-semibold text-[#2d4335]">{quotation.provider?.businessName || 'Local repair provider'}</h3>
+                        <div className="mt-2"><ProviderRating rating={quotation.provider?.rating} /></div>
                       </div>
                       <span className="text-lg font-semibold text-[#286344]">{Number(quotation.estimatedCost).toLocaleString()}</span>
                     </div>

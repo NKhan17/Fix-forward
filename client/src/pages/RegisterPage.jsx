@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { getErrorMessage } from '../utils/errors'
 import { dashboardPath } from '../utils/routes'
 import { LoadingState } from '../components/StateViews'
+import PasswordField from '../components/PasswordField'
 
 const categories = [
   { value: 'laptops', label: 'Laptops' },
@@ -107,10 +108,9 @@ export default function RegisterPage() {
               Email address
               <input autoComplete="email" className="form-input" onChange={(event) => update('email', event.target.value)} required type="email" value={values.email} />
             </label>
-            <label className="block text-sm font-medium text-[#405247] sm:col-span-2">
-              Password <span className="font-normal text-[#8a968c]">(at least 8 characters)</span>
-              <input autoComplete="new-password" className="form-input" minLength={8} onChange={(event) => update('password', event.target.value)} required type="password" value={values.password} />
-            </label>
+            <div className="sm:col-span-2">
+              <PasswordField autoComplete="new-password" label={<>Password <span className="font-normal text-[#8a968c]">(at least 8 characters)</span></>} minLength={8} onChange={(event) => update('password', event.target.value)} required value={values.password} />
+            </div>
 
             {role === 'provider' && (
               <>

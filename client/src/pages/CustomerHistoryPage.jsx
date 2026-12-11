@@ -1,4 +1,4 @@
-import { ArrowUpRight, History } from 'lucide-react'
+import { ArrowUpRight, History, Star } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import RepairCard from '../components/RepairCard'
@@ -39,6 +39,21 @@ export default function CustomerHistoryPage() {
           {repairs.map((repair) => (
             <div key={repair._id}>
               <RepairCard repair={repair} to={`/customer/repairs/${repair._id}`} action="View timeline" />
+              {repair.status === 'COLLECTED' && repair.selectedProvider && (
+                <Link className="mx-2 mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#2f6b49]" to={`/customer/repairs/${repair._id}`}>
+                  {repair.review ? (
+                    <>
+                      <Star aria-hidden="true" className="fill-[#d4a638] text-[#d4a638]" size={15} />
+                      You rated {repair.review.rating}/5 · view your review
+                    </>
+                  ) : (
+                    <>
+                      <Star aria-hidden="true" size={15} />
+                      Rate your provider
+                    </>
+                  )}
+                </Link>
+              )}
               {repair.updates?.length > 0 && (
                 <p className="mx-2 mt-2 inline-flex items-center gap-1 text-xs text-[#849087]">
                   <History aria-hidden="true" size={13} /> {repair.updates.length} status updates · last {new Date(repair.updates[repair.updates.length - 1].createdAt).toLocaleDateString()}

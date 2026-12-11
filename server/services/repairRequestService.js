@@ -3,6 +3,7 @@ import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import AppError from '../utils/AppError.js'
+import { attachProviderRatings, listCustomerReviews } from './reviewService.js'
 import withTransaction from './transaction.js'
 
 function escapeRegex(value) {
@@ -38,9 +39,10 @@ export async function createRepairRequest(customerId, data) {
 }
 
 export async function listCustomerRequests(customerId) {
-  return RepairRequest.find({ customer: customerId })
+  const repairs = await RepairRequest.find({ customer: customerId })
     .populate('selectedProvider', 'businessName description serviceCategories')
     .sort({ createdAt: -1 })
+  return attachProviderRatings(repairs, 'selectedProvider')
 }
 
 export async function listRelevantOpenRequests(userId) {
@@ -88,7 +90,15 @@ export async function getCustomerRepairRequest(customerId, repairRequestId) {
     .populate('actor', 'name role')
     .sort({ createdAt: 1 })
 
-  return { repair, updates }
+  const [ratedRepairs, reviews] = await Promise.all([
+    attachProviderRatings([repair], 'selectedProvider'),
+    listCustomerReviews(customerId, [repair._id]),
+  ])
+  return {
+    repair: ratedRepairs[0],
+    updates,
+    review: reviews.get(repair._id.toString()) ?? null,
+  }
 }
 
 export async function updateRepairRequest(customerId, repairRequestId, changes) {
