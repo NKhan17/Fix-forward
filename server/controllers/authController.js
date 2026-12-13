@@ -2,7 +2,12 @@ import Provider from '../models/Provider.js'
 import User from '../models/User.js'
 import AppError from '../utils/AppError.js'
 import asyncHandler from '../utils/asyncHandler.js'
-import { createAuthToken } from '../utils/tokens.js'
+import { clearAuthCookie, setAuthCookie } from '../utils/authCookies.js'
+import {
+  createAuthSession,
+  issueCsrfToken,
+  revokeAuthSession,
+} from '../services/authSessionService.js'
 import { logSecurityEvent } from '../utils/securityLogger.js'
 import { getProviderProfile } from '../services/providerProfileService.js'
 
@@ -63,11 +68,9 @@ export const register = asyncHandler(async (request, response) => {
     }
   }
 
-  response.status(201).json({
-    user,
-    provider,
-    token: createAuthToken(user._id),
-  })
+  const session = await createAuthSession(user._id)
+  setAuthCookie(response, session.token, session.expiresAt.getTime() - Date.now())
+  response.status(201).json({ user, provider })
 })
 
 export const login = asyncHandler(async (request, response) => {
@@ -84,10 +87,9 @@ export const login = asyncHandler(async (request, response) => {
     throw new AppError('Email or password is incorrect', 401, 'INVALID_CREDENTIALS')
   }
 
-  response.json({
-    user,
-    token: createAuthToken(user._id),
-  })
+  const session = await createAuthSession(user._id)
+  setAuthCookie(response, session.token, session.expiresAt.getTime() - Date.now())
+  response.json({ user })
 })
 
 export const getCurrentUser = asyncHandler(async (request, response) => {
@@ -100,4 +102,15 @@ export const getCurrentUser = asyncHandler(async (request, response) => {
     user: request.user,
     provider,
   })
+})
+
+export const csrf = asyncHandler(async (request, response) => {
+  const csrfToken = await issueCsrfToken(request.sessionId)
+  response.json({ csrfToken })
+})
+
+export const logout = asyncHandler(async (request, response) => {
+  await revokeAuthSession(request.sessionId)
+  clearAuthCookie(response)
+  response.json({ success: true })
 })

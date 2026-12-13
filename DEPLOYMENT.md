@@ -54,6 +54,7 @@ Set `VITE_API_URL` to the exact HTTPS Render API base, including `/api`.
 | `MONGODB_URI` | Yes | Secret | Atlas connection string. |
 | `JWT_SECRET` | Yes | Secret | JWT signing secret, at least 32 characters. |
 | `JWT_EXPIRES_IN` | Optional | Public | Token lifetime, default `7d`. |
+| `COOKIE_SAME_SITE` | Optional | Public | `lax`, `strict`, or `none`. Production defaults to `none`; development defaults to `lax`. |
 | `CLOUDINARY_CLOUD_NAME` | Production yes | Secret | Cloudinary account name. |
 | `CLOUDINARY_API_KEY` | Production yes | Secret | Cloudinary API key. |
 | `CLOUDINARY_API_SECRET` | Production yes | Secret | Cloudinary API secret. |
@@ -100,6 +101,22 @@ No frontend variable should contain a database password, JWT secret, Cloudinary 
 - Public Nominatim remains subject to its usage policy and availability; manual address entry is preserved.
 - Switching providers requires only backend environment configuration and no frontend change.
 
+## Cookie authentication and CSRF
+
+- Production uses a `__Host-fixforward-session` HttpOnly, Secure cookie with `Path=/` and no Domain attribute.
+- Production defaults to `SameSite=None` because the Vercel frontend and Render backend are cross-origin.
+- Development uses a non-Secure `fixforward-session` cookie with `SameSite=Lax`.
+- The authentication JWT is never returned to frontend JavaScript and is not stored in local storage.
+- Frontend Axios requests use `withCredentials`.
+- A dedicated authenticated `/api/auth/csrf` endpoint issues a server-bound CSRF token.
+- State-changing authenticated requests require `X-CSRF-Token`.
+- Origin validation rejects untrusted origins when Origin or Referer is present.
+- Logout revokes the MongoDB-backed session and clears the authentication cookie.
+- MongoDB-backed sessions persist across backend restarts and multiple Render instances using the same database.
+- Session expiry is checked by authentication middleware in addition to MongoDB TTL cleanup.
+
+Cross-origin production cookies require both HTTPS and `SameSite=None`. If the frontend and backend are placed on a shared registrable domain, `SameSite=Lax` may be considered after browser-level testing.
+
 ## Deployment sequence
 
 1. Confirm the repository is clean of unintended changes and `.env` files are ignored.
@@ -113,6 +130,7 @@ No frontend variable should contain a database password, JWT secret, Cloudinary 
 9. Test login, registration, customer repair flow, provider quotation flow, provider profile, privacy pages and image upload.
 10. Review Render logs and security events.
 11. Confirm DNS, HTTPS and browser geolocation behavior.
+12. Confirm cookie issuance, credentialed CORS, CSRF bootstrap, logout and session revocation in a browser.
 
 ## Rollback
 

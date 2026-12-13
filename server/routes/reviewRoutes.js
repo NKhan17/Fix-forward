@@ -6,10 +6,12 @@ import validate, { validateParams } from '../middleware/validate.js'
 import { repairParamsSchema } from '../utils/repairSchemas.js'
 import { createReviewSchema } from '../utils/reviewSchemas.js'
 import sharedRateLimit from '../middleware/sharedRateLimit.js'
+import requireCsrf from '../middleware/requireCsrf.js'
 
 const router = Router({ mergeParams: true })
 
 router.use(authenticate, authorizeRoles('customer'))
+router.use(requireCsrf)
 router.post(
   '/',
   validateParams(repairParamsSchema),

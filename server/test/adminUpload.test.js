@@ -5,20 +5,23 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 import request from 'supertest'
 import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
+import AuthSession from '../models/AuthSession.js'
 import RepairRequest from '../models/RepairRequest.js'
 import User from '../models/User.js'
 import { createApp } from '../src/app.js'
+import { createAuthSession } from '../services/authSessionService.js'
 
 describe('admin verification and image upload access', () => {
   let database
   let app
 
   before(async () => {
+    process.env.NODE_ENV = 'test'
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
     process.env.JWT_EXPIRES_IN = '1h'
     database = await MongoMemoryServer.create()
     await connectDatabase(database.getUri())
-    await Promise.all([User.init(), Provider.init(), RepairRequest.init()])
+    await Promise.all([User.init(), Provider.init(), RepairRequest.init(), AuthSession.init()])
     app = createApp()
   })
 
@@ -33,6 +36,7 @@ describe('admin verification and image upload access', () => {
       Provider.deleteMany({}),
       RepairRequest.deleteMany({}),
       mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
+      AuthSession.deleteMany({}),
     ])
   })
 
@@ -41,7 +45,8 @@ describe('admin verification and image upload access', () => {
       .post('/api/auth/register')
       .send({ name: 'Customer User', email, password: 'secure-password-123' })
     assert.equal(response.status, 201)
-    return { token: response.body.token, user: response.body.user }
+    const session = await createAuthSession(response.body.user._id)
+    return { token: session.token, user: response.body.user }
   }
 
   async function registerProvider(email = 'provider@example.com') {
@@ -58,8 +63,9 @@ describe('admin verification and image upload access', () => {
       })
     assert.equal(response.status, 201)
     const profile = await Provider.findOne({ owner: response.body.user._id })
+    const session = await createAuthSession(response.body.user._id)
     return {
-      token: response.body.token,
+      token: session.token,
       user: response.body.user,
       providerId: profile._id.toString(),
     }
@@ -76,7 +82,8 @@ describe('admin verification and image upload access', () => {
       .post('/api/auth/login')
       .send({ email: user.email, password: 'secure-password-456' })
     assert.equal(login.status, 200)
-    return { user, token: login.body.token }
+    const session = await createAuthSession(user._id)
+    return { user, token: session.token }
   }
 
   it('restricts provider review to admins and persists approve/reject decisions', async () => {

@@ -6,7 +6,7 @@ FixForward is a repair-first community platform connecting people with local ele
 
 ## Requirements
 
-- Node.js 20.19+ (Node.js 22+ recommended)
+- Node.js 22+
 - npm 10+
 
 ## Getting started
@@ -30,19 +30,21 @@ You can also run each app separately with `npm run dev:client` or `npm run dev:s
 
 ## Environment variables
 
-See the frontend and backend `.env.example` files for safe development placeholders. Server startup validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and Cloudinary configuration. Production requires an HTTPS `CLIENT_URL` containing only the frontend origin, a JWT secret of at least 32 characters, and all three Cloudinary credentials. Cloudinary credentials and `MONGODB_URI` must remain server-side.
+See the frontend and backend `.env.example` files for safe development placeholders. Server startup validates `NODE_ENV`, `PORT`, `CLIENT_URL`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, Cloudinary configuration, and optional cookie/geocoding settings. Production requires HTTPS frontend origins, a JWT secret of at least 32 characters, and all three Cloudinary credentials. Cloudinary credentials and `MONGODB_URI` must remain server-side.
 
-The client uses a Bearer JWT stored in browser local storage; it does not use cookies. Set `VITE_API_URL` to the Render API URL on Vercel. Serve both sites over HTTPS in production.
+Authentication uses an HttpOnly cookie and a MongoDB-backed server session. The JWT is never returned to frontend JavaScript or stored in local storage. State-changing authenticated requests require a server-bound CSRF token from `GET /api/auth/csrf`. The client uses `withCredentials` and does not inject Authorization headers. Set `VITE_API_URL` to the Render API URL on Vercel. Serve both sites over HTTPS in production.
 
 ## Backend API
 
-All endpoints other than registration, login, and health require `Authorization: Bearer <token>`.
+All endpoints except registration, login, health, and the public policy pages require an authenticated session cookie. State-changing authenticated requests also require `X-CSRF-Token`.
 
 ### Authentication
 
 - `POST /api/auth/register` — create a customer (default) or provider account. Provider registration also requires `businessName`, `serviceCategories` (`laptops`, `smartphones`), and `serviceAreas`. Public registration does not accept the `admin` role.
-- `POST /api/auth/login` — return a JWT for valid credentials.
+- `POST /api/auth/login` — validate credentials and set the HttpOnly authentication cookie.
 - `GET /api/auth/me` — return the authenticated user's profile.
+- `GET /api/auth/csrf` — return a CSRF token bound to the active server session.
+- `POST /api/auth/logout` — revoke the active session and clear the authentication cookie.
 
 ### Customer profile
 
@@ -99,7 +101,8 @@ Example repair request:
 
 ```sh
 curl -X POST http://localhost:5000/api/repairs \
-  -H "Authorization: Bearer <customer-token>" \
+  -b cookies.txt \
+  -H "X-CSRF-Token: <csrf-token>" \
   -H "Content-Type: application/json" \
   -d '{"deviceCategory":"laptops","brand":"Lenovo","model":"ThinkPad X1","issueCategory":"battery","description":"Battery drains quickly while idle.","images":["https://images.example.com/device.jpg"],"location":{"city":"Springfield","region":"Northside","country":"US"}}'
 ```
@@ -108,7 +111,8 @@ Example provider quotation:
 
 ```sh
 curl -X POST http://localhost:5000/api/repairs/<repair-id>/quotations \
-  -H "Authorization: Bearer <provider-token>" \
+  -b cookies.txt \
+  -H "X-CSRF-Token: <csrf-token>" \
   -H "Content-Type: application/json" \
   -d '{"estimatedCost":125,"estimatedCompletionDays":3,"diagnosis":"Battery capacity is degraded.","proposedSolution":"Replace the battery and test charging.","warrantyDays":90}'
 ```
@@ -145,6 +149,7 @@ Set these Render environment variables:
 - `MONGODB_URI` (Atlas connection string)
 - `JWT_SECRET` (random value, at least 32 characters)
 - `JWT_EXPIRES_IN=7d` (or another supported duration)
+- `COOKIE_SAME_SITE=none` for cross-origin Vercel/Render production cookies
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
@@ -193,15 +198,16 @@ Example login:
 
 ```sh
 curl -X POST http://localhost:5000/api/auth/login \
+  -c cookies.txt \
   -H "Content-Type: application/json" \
   -d '{"email":"taylor@example.com","password":"secure-password-123"}'
 ```
 
-Example authenticated profile request:
+Example CSRF bootstrap and authenticated profile request:
 
 ```sh
-curl http://localhost:5000/api/auth/me \
-  -H "Authorization: Bearer <token>"
+curl http://localhost:5000/api/auth/csrf -b cookies.txt
+curl http://localhost:5000/api/auth/me -b cookies.txt
 ```
 
 ## Project layout
@@ -211,4 +217,4 @@ curl http://localhost:5000/api/auth/me \
 
 ## Current scope
 
-The application includes Phases 1–7 and production deployment configuration for Vercel, Render, MongoDB Atlas, and Cloudinary. Live Atlas and Cloudinary checks are opt-in commands and must be run only in an environment where the corresponding production credentials are securely available. The project is not deployed by these instructions.
+The application includes authentication, profiles, repair workflows, reviews, locality matching, location detection, the blue visual theme, and production deployment preparation for Vercel, Render, MongoDB Atlas, and Cloudinary. Live Atlas and Cloudinary checks are opt-in commands and must be run only in an environment where the corresponding production credentials are securely available. The project is not deployed by these instructions.

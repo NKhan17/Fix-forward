@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
-import express from 'express'
 import jwt from 'jsonwebtoken'
+import express from 'express'
 import mongoose from 'mongoose'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import request from 'supertest'
 import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
+import AuthSession from '../models/AuthSession.js'
 import User from '../models/User.js'
 import authenticate from '../middleware/authenticate.js'
 import authorizeRoles from '../middleware/authorizeRoles.js'
 import { errorHandler } from '../middleware/errorHandler.js'
 import { createApp } from '../src/app.js'
+import cookieParser from 'cookie-parser'
+import { createAuthSession } from '../services/authSessionService.js'
 
 const customer = {
   name: 'Taylor Repair',
@@ -25,14 +28,16 @@ describe('authentication API', () => {
   let roleApp
 
   before(async () => {
+    process.env.NODE_ENV = 'test'
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
     process.env.JWT_EXPIRES_IN = '1h'
     database = await MongoMemoryServer.create()
     await connectDatabase(database.getUri())
-    await Promise.all([User.init(), Provider.init()])
+    await Promise.all([User.init(), Provider.init(), AuthSession.init()])
 
     app = createApp()
     roleApp = express()
+    roleApp.use(cookieParser())
     roleApp.get(
       '/admin-only',
       authenticate,
@@ -50,6 +55,7 @@ describe('authentication API', () => {
   beforeEach(async () => {
     await Promise.all([User.deleteMany({}), Provider.deleteMany({})])
     await mongoose.connection.db.collection('security_rate_limits').deleteMany({})
+    await AuthSession.deleteMany({})
   })
 
   it('registers customers with hashed passwords and never returns the hash', async () => {
@@ -57,7 +63,8 @@ describe('authentication API', () => {
 
     assert.equal(response.status, 201)
     assert.equal(response.body.user.role, 'customer')
-    assert.ok(response.body.token)
+    assert.equal(response.body.token, undefined)
+    assert.ok(response.headers['set-cookie'])
     assert.equal(response.body.user.password, undefined)
     assert.equal(response.body.user.privacyPolicyVersion, undefined)
 
@@ -103,7 +110,7 @@ describe('authentication API', () => {
 
     const me = await request(app)
       .get('/api/auth/me')
-      .set('Authorization', `Bearer ${response.body.token}`)
+      .set('Cookie', response.headers['set-cookie'])
     assert.equal(me.status, 200)
     assert.equal(me.body.provider.businessName, 'Northside Repairs')
   })
@@ -147,7 +154,8 @@ describe('authentication API', () => {
       .send({ email: 'missing@example.com', password: customer.password })
 
     assert.equal(validLogin.status, 200)
-    assert.ok(validLogin.body.token)
+    assert.equal(validLogin.body.token, undefined)
+    assert.ok(validLogin.headers['set-cookie'])
     assert.equal(validLogin.body.user.password, undefined)
     assert.equal(wrongPassword.status, 401)
     assert.equal(unknownUser.status, 401)
@@ -171,22 +179,20 @@ describe('authentication API', () => {
       .post('/api/auth/register')
       .send(customer)
     const noToken = await request(app).get('/api/auth/me')
-    const invalidToken = await request(app)
+    const cookie = customerRegistration.headers['set-cookie']
+    const csrfResponse = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+    const csrfToken = csrfResponse.body.csrfToken
+    const validCookie = await request(app)
       .get('/api/auth/me')
-      .set('Authorization', 'Bearer invalid-token')
-    const expiredToken = jwt.sign(
-      {
-        sub: customerRegistration.body.user._id,
-        exp: Math.floor(Date.now() / 1000) - 1,
-      },
-      process.env.JWT_SECRET,
-    )
-    const expired = await request(app)
+      .set('Cookie', cookie)
+    const invalidCookie = await request(app)
       .get('/api/auth/me')
-      .set('Authorization', `Bearer ${expiredToken}`)
+      .set('Cookie', 'fixforward-session=invalid-token')
     const forbidden = await request(roleApp)
       .get('/admin-only')
-      .set('Authorization', `Bearer ${customerRegistration.body.token}`)
+      .set('Cookie', cookie)
 
     const admin = await User.create({
       name: 'Platform Admin',
@@ -197,17 +203,107 @@ describe('authentication API', () => {
     const adminLogin = await request(app)
       .post('/api/auth/login')
       .send({ email: admin.email, password: 'secure-password-456' })
+    const adminSession = await createAuthSession(admin._id)
     const allowed = await request(roleApp)
       .get('/admin-only')
-      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
 
     assert.equal(noToken.status, 401)
-    assert.equal(invalidToken.status, 401)
-    assert.equal(expired.status, 401)
-    assert.equal(expired.body.error.code, 'INVALID_TOKEN')
+    assert.equal(validCookie.status, 200)
+    assert.equal(invalidCookie.status, 401)
     assert.equal(forbidden.status, 403)
     assert.equal(allowed.status, 200)
     assert.deepEqual(allowed.body, { access: 'granted' })
+    assert.ok(csrfToken)
+  })
+
+  it('requires CSRF, revokes sessions, and rejects expired sessions', async () => {
+    const registration = await request(app)
+      .post('/api/auth/register')
+      .send({ ...customer, email: 'session@example.com' })
+    const cookie = registration.headers['set-cookie']
+    const csrfResponse = await request(app)
+      .get('/api/auth/csrf')
+      .set('Cookie', cookie)
+    const csrfToken = csrfResponse.body.csrfToken
+
+    const missingCsrf = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+    const invalidCsrf = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', 'invalid')
+    const untrustedOrigin = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .set('Origin', 'https://untrusted.example')
+    const validLogout = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+    const revoked = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie)
+
+    assert.equal(missingCsrf.status, 403)
+    assert.equal(invalidCsrf.status, 403)
+    assert.equal(untrustedOrigin.status, 403)
+    assert.equal(validLogout.status, 200)
+    assert.equal(validLogout.headers['set-cookie'][0].includes('fixforward-session=;'), true)
+    assert.equal(revoked.status, 401)
+
+    const expiredSession = await createAuthSession(registration.body.user._id)
+    await AuthSession.updateOne(
+      { sessionId: expiredSession.sessionId },
+      { $set: { expiresAt: new Date(Date.now() - 1000) } },
+    )
+    const expiredCookie = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `fixforward-session=${expiredSession.token}`)
+    assert.equal(expiredCookie.status, 401)
+
+    const expiredJwt = jwt.sign(
+      { sid: 'expired-jwt-session' },
+      process.env.JWT_SECRET,
+      {
+        subject: registration.body.user._id,
+        expiresIn: -1,
+        algorithm: 'HS256',
+      },
+    )
+    const expiredJwtCookie = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `fixforward-session=${expiredJwt}`)
+    assert.equal(expiredJwtCookie.status, 401)
+  })
+
+  it('persists active sessions across database reconnects', async () => {
+    const registration = await request(app)
+      .post('/api/auth/register')
+      .send({ ...customer, email: 'persistent-session@example.com' })
+    const cookie = registration.headers['set-cookie']
+
+    await mongoose.disconnect()
+    await connectDatabase(database.getUri())
+
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', cookie)
+    assert.equal(me.status, 200)
+
+    const revokedSession = await createAuthSession(registration.body.user._id)
+    await AuthSession.updateOne(
+      { sessionId: revokedSession.sessionId },
+      { $set: { revokedAt: new Date() } },
+    )
+    await mongoose.disconnect()
+    await connectDatabase(database.getUri())
+    const revoked = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `fixforward-session=${revokedSession.token}`)
+    assert.equal(revoked.status, 401)
   })
 
   it('reports database readiness and applies the configured CORS origin', async () => {
@@ -218,6 +314,11 @@ describe('authentication API', () => {
     const deniedOrigin = await request(app)
       .get('/api/health')
       .set('Origin', 'https://untrusted.example')
+    const preflight = await request(app)
+      .options('/api/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'x-csrf-token')
 
     assert.equal(health.status, 200)
     assert.deepEqual(health.body, {
@@ -229,5 +330,8 @@ describe('authentication API', () => {
     assert.equal(deniedOrigin.headers['access-control-allow-origin'], undefined)
     assert.equal(allowedOrigin.headers['x-content-type-options'], 'nosniff')
     assert.ok(allowedOrigin.headers['x-request-id'])
+    assert.equal(allowedOrigin.headers['access-control-allow-credentials'], 'true')
+    assert.equal(preflight.status, 204)
+    assert.equal(preflight.headers['access-control-allow-credentials'], 'true')
   })
 })

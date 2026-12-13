@@ -5,11 +5,13 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
+import AuthSession from '../models/AuthSession.js'
 import DataRequest from '../models/DataRequest.js'
 import RepairRequest from '../models/RepairRequest.js'
 import Review from '../models/Review.js'
 import User from '../models/User.js'
 import { createApp } from '../src/app.js'
+import { createAuthSession } from '../services/authSessionService.js'
 
 const repairInput = {
   deviceCategory: 'laptops',
@@ -34,6 +36,7 @@ describe('provider profile and locality matching', () => {
   let registrationIpCounter = 0
 
   before(async () => {
+    process.env.NODE_ENV = 'test'
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
     process.env.JWT_EXPIRES_IN = '1h'
     database = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
@@ -41,6 +44,7 @@ describe('provider profile and locality matching', () => {
     await Promise.all([
       User.init(),
       Provider.init(),
+      AuthSession.init(),
       DataRequest.init(),
       RepairRequest.init(),
       Review.init(),
@@ -60,6 +64,7 @@ describe('provider profile and locality matching', () => {
       Provider.deleteMany({}),
       DataRequest.deleteMany({}),
       mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
+      AuthSession.deleteMany({}),
       RepairRequest.deleteMany({}),
       Review.deleteMany({}),
     ])
@@ -72,7 +77,8 @@ describe('provider profile and locality matching', () => {
       .set('X-Forwarded-For', `10.0.0.${registrationIpCounter}`)
       .send({ name: 'Repair Customer', email, password: 'secure-password-123' })
     assert.equal(response.status, 201)
-    return { token: response.body.token, user: response.body.user }
+    const session = await createAuthSession(response.body.user._id)
+    return { token: session.token, user: response.body.user }
   }
 
   async function registerProvider({
@@ -100,7 +106,8 @@ describe('provider profile and locality matching', () => {
       provider.verificationStatus = 'verified'
       await provider.save()
     }
-    return { token: response.body.token, user: response.body.user, provider }
+    const session = await createAuthSession(response.body.user._id)
+    return { token: session.token, user: response.body.user, provider }
   }
 
   async function createRepair(customer) {

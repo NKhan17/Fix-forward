@@ -18,10 +18,12 @@ import validate, { validateParams } from '../middleware/validate.js'
 import { cancelRepairSchema, createRepairSchema, repairParamsSchema, updateRepairSchema } from '../utils/repairSchemas.js'
 import { collectionSchema, progressSchema } from '../utils/quotationSchemas.js'
 import sharedRateLimit from '../middleware/sharedRateLimit.js'
+import requireCsrf from '../middleware/requireCsrf.js'
 
 const router = Router()
 
 router.use(authenticate)
+router.use(requireCsrf)
 
 router.post(
   '/',

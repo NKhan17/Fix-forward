@@ -4,12 +4,14 @@ import authenticate from '../middleware/authenticate.js'
 import authorizeRoles from '../middleware/authorizeRoles.js'
 import validate from '../middleware/validate.js'
 import sharedRateLimit from '../middleware/sharedRateLimit.js'
+import requireCsrf from '../middleware/requireCsrf.js'
 import { updateProfileSchema } from '../utils/profileSchemas.js'
 import { reverseGeocodeSchema } from '../utils/reverseGeocodeSchemas.js'
 
 const router = Router()
 
 router.use(authenticate)
+router.use(requireCsrf)
 router.post(
   '/reverse-geocode',
   authorizeRoles('customer', 'provider'),

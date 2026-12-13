@@ -5,12 +5,14 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
+import AuthSession from '../models/AuthSession.js'
 import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import Review from '../models/Review.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import User from '../models/User.js'
 import { createApp } from '../src/app.js'
+import { createAuthSession } from '../services/authSessionService.js'
 
 const repairInput = {
   deviceCategory: 'laptops',
@@ -41,6 +43,7 @@ describe('repair and quotation workflow', () => {
   let registrationIpCounter = 0
 
   before(async () => {
+    process.env.NODE_ENV = 'test'
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
     process.env.JWT_EXPIRES_IN = '1h'
     database = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
@@ -48,6 +51,7 @@ describe('repair and quotation workflow', () => {
     await Promise.all([
       User.init(),
       Provider.init(),
+      AuthSession.init(),
       RepairRequest.init(),
       Quotation.init(),
       Review.init(),
@@ -71,6 +75,7 @@ describe('repair and quotation workflow', () => {
       Review.deleteMany({}),
       RepairUpdate.deleteMany({}),
       mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
+      AuthSession.deleteMany({}),
     ])
   })
 
@@ -81,7 +86,8 @@ describe('repair and quotation workflow', () => {
       .set('X-Forwarded-For', `10.0.1.${registrationIpCounter}`)
       .send({ name: 'Repair Customer', email, password: 'secure-password-123' })
     assert.equal(response.status, 201, JSON.stringify(response.body))
-    return { token: response.body.token, user: response.body.user }
+    const session = await createAuthSession(response.body.user._id)
+    return { token: session.token, user: response.body.user }
   }
 
   async function registerProvider({
@@ -112,7 +118,7 @@ describe('repair and quotation workflow', () => {
     }
 
     return {
-      token: response.body.token,
+      token: (await createAuthSession(response.body.user._id)).token,
       user: response.body.user,
       provider,
     }
@@ -152,6 +158,7 @@ describe('repair and quotation workflow', () => {
     const adminLogin = await request(app)
       .post('/api/auth/login')
       .send({ email: adminUser.email, password: 'secure-password-456' })
+    const adminSession = await createAuthSession(adminUser._id)
     const unauthenticatedRequests = await request(app).get('/api/repairs')
 
     const repair = await createRepair(customer, {
@@ -164,7 +171,7 @@ describe('repair and quotation workflow', () => {
     const pendingQuote = await submitQuote(pendingProvider, repair._id)
     const approved = await request(app)
       .patch(`/api/admin/providers/${pendingProvider.provider._id}/verification`)
-      .set('Authorization', `Bearer ${adminLogin.body.token}`)
+      .set('Authorization', `Bearer ${adminSession.token}`)
       .send({ decision: 'approve' })
     const openRequests = await request(app)
       .get('/api/repairs/open')

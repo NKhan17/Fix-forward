@@ -9,6 +9,7 @@ const validProductionEnvironment = {
   MONGODB_URI: 'mongodb+srv://user:password@cluster.example/fixforward',
   JWT_SECRET: 'test-secret-with-more-than-thirty-two-characters',
   JWT_EXPIRES_IN: '7d',
+  COOKIE_SAME_SITE: 'none',
   CLOUDINARY_CLOUD_NAME: 'example-cloud',
   CLOUDINARY_API_KEY: 'example-key',
   CLOUDINARY_API_SECRET: 'example-secret',
@@ -22,6 +23,7 @@ describe('server environment configuration', () => {
     assert.equal(config.port, 10000)
     assert.equal(config.clientUrl, 'https://fixforward.example')
     assert.deepEqual(config.clientUrls, ['https://fixforward.example'])
+    assert.equal(config.cookieSameSite, 'none')
   })
 
   it('accepts a strict comma-separated production CORS allowlist', () => {

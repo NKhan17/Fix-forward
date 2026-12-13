@@ -29,6 +29,7 @@ const environmentSchema = z.object({
   MONGODB_URI: z.string().min(1),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*(s|m|h|d|w|y)$/).default('7d'),
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).optional(),
   CLOUDINARY_CLOUD_NAME: optionalCredential,
   CLOUDINARY_API_KEY: optionalCredential,
   CLOUDINARY_API_SECRET: optionalCredential,
@@ -91,5 +92,6 @@ export function loadConfig(environment = process.env) {
     mongoUri: result.data.MONGODB_URI,
     jwtSecret: result.data.JWT_SECRET,
     jwtExpiresIn: result.data.JWT_EXPIRES_IN,
+    cookieSameSite: result.data.COOKIE_SAME_SITE,
   }
 }

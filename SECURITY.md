@@ -14,6 +14,11 @@ This document records the current security baseline and remaining owner decision
 - Duplicate registration errors are generic to reduce account enumeration.
 - Login and registration are shared-MongoDB rate limited.
 - Failed login, invalid-token and authorization-denied events are logged without credentials or tokens.
+- Authentication uses a MongoDB-backed server session and HttpOnly cookie.
+- Authentication JWTs are not returned to frontend JavaScript or stored in local storage.
+- A server-bound CSRF token is issued through `/api/auth/csrf`.
+- State-changing authenticated requests require `X-CSRF-Token`.
+- Logout revokes the server-side session and clears the cookie.
 
 ### Authorization
 
@@ -61,17 +66,11 @@ This document records the current security baseline and remaining owner decision
 
 ## Findings remaining unresolved
 
-### High: JWT local-storage XSS exposure
+### High: Browser-level cookie/CSRF deployment evidence is still required
 
-- **Affected:** `client/src/services/api.js`, `client/src/context/AuthContext.jsx`
-- **Impact:** A successful frontend XSS can read the bearer token from local storage.
-- **Status:** Unresolved. The current flow is kept for compatibility. A complete secure HttpOnly-cookie + CSRF migration requires coordinated frontend/backend changes and is a separate deployment decision.
-
-### High: No server-side session revocation
-
-- **Affected:** JWT issuance and authentication middleware
-- **Impact:** A stolen token remains valid until expiration; logout only removes browser state.
-- **Status:** Unresolved. Add a server-side token version or session revocation model before requiring immediate compromise response.
+- **Affected:** Vercel/Render cookie topology
+- **Impact:** Cookie issuance, credentialed CORS, CSRF handling and logout behavior have automated tests but have not been validated in a real browser deployment.
+- **Status:** Required before claiming production readiness.
 
 ### Medium: Password reset/recovery absent
 

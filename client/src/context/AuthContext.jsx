@@ -1,18 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import api, { tokenStorageKey } from '../services/api'
+import api, { clearCsrfToken, setCsrfToken } from '../services/api'
 import { getErrorMessage } from '../utils/errors'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => window.localStorage.getItem(tokenStorageKey))
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [authError, setAuthError] = useState('')
 
   const clearAuth = useCallback(() => {
-    window.localStorage.removeItem(tokenStorageKey)
-    setToken(null)
+    clearCsrfToken()
     setUser(null)
     setAuthError('')
   }, [])
@@ -22,6 +20,8 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await api.get('/auth/me')
       setUser({ ...data.user, provider: data.provider })
+      const csrfResponse = await api.get('/auth/csrf')
+      setCsrfToken(csrfResponse.data.csrfToken)
       return data.user
     } catch (error) {
       if (error.response?.status !== 401) {
@@ -36,16 +36,14 @@ export function AuthProvider({ children }) {
     const handleUnauthorized = () => clearAuth()
     window.addEventListener('fixforward:unauthorized', handleUnauthorized)
 
-    if (!token) {
-      setLoading(false)
-      return () => window.removeEventListener('fixforward:unauthorized', handleUnauthorized)
-    }
-
     setLoading(true)
     api
       .get('/auth/me')
-      .then(({ data }) => {
-        if (active) setUser({ ...data.user, provider: data.provider })
+      .then(async ({ data }) => {
+        if (!active) return
+        setUser({ ...data.user, provider: data.provider })
+        const csrfResponse = await api.get('/auth/csrf')
+        if (active) setCsrfToken(csrfResponse.data.csrfToken)
       })
       .catch((error) => {
         if (!active) return
@@ -61,15 +59,15 @@ export function AuthProvider({ children }) {
       active = false
       window.removeEventListener('fixforward:unauthorized', handleUnauthorized)
     }
-  }, [clearAuth, token])
+  }, [clearAuth])
 
-  const establishSession = useCallback(async (response) => {
-    window.localStorage.setItem(tokenStorageKey, response.token)
-    setToken(response.token)
+  const establishSession = useCallback(async () => {
     setLoading(true)
     try {
       const { data } = await api.get('/auth/me')
       setUser({ ...data.user, provider: data.provider })
+      const csrfResponse = await api.get('/auth/csrf')
+      setCsrfToken(csrfResponse.data.csrfToken)
       setAuthError('')
       return data.user
     } catch (error) {
@@ -81,27 +79,35 @@ export function AuthProvider({ children }) {
   }, [clearAuth])
 
   const login = useCallback(async (credentials) => {
-    const { data } = await api.post('/auth/login', credentials)
-    return establishSession(data)
+    await api.post('/auth/login', credentials)
+    return establishSession()
   }, [establishSession])
 
   const register = useCallback(async (details) => {
-    const { data } = await api.post('/auth/register', details)
-    return establishSession(data)
+    await api.post('/auth/register', details)
+    return establishSession()
   }, [establishSession])
+
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout')
+    } finally {
+      clearCsrfToken()
+      clearAuth()
+    }
+  }, [clearAuth])
 
   const value = useMemo(
     () => ({
       user,
-      token,
       loading,
       authError,
       login,
       register,
-      logout: clearAuth,
+      logout,
       refreshUser,
     }),
-    [user, token, loading, authError, login, register, clearAuth, refreshUser],
+    [user, loading, authError, login, register, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

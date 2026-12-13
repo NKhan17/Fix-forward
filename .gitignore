@@ -8,6 +8,8 @@ coverage/
 # Deployment metadata
 .vercel/
 **/.vercel/
+.render/
+**/.render/
 
 # Environment files (keep examples tracked)
 .env
@@ -24,6 +26,9 @@ coverage/
 # Logs and local tooling
 *.log
 npm-debug.log*
+.npm/
+.pnpm-store/
+.yarn/
 .cache/
 .vite/
 *.tsbuildinfo

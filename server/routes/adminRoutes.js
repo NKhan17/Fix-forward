@@ -7,10 +7,12 @@ import { providerDecisionSchema, providerParamsSchema } from '../utils/adminSche
 import { listDataRequests, updateDataRequest } from '../controllers/dataRequestController.js'
 import { dataRequestParamsSchema, updateDataRequestSchema } from '../utils/dataRequestSchemas.js'
 import sharedRateLimit from '../middleware/sharedRateLimit.js'
+import requireCsrf from '../middleware/requireCsrf.js'
 
 const router = Router()
 
 router.use(authenticate, authorizeRoles('admin'))
+router.use(requireCsrf)
 router.get('/overview', overview)
 router.get('/providers/pending', pendingProviders)
 router.get('/data-requests', listDataRequests)

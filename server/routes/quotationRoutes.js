@@ -6,10 +6,12 @@ import validate, { validateParams } from '../middleware/validate.js'
 import { createQuotationSchema, quotationParamsSchema } from '../utils/quotationSchemas.js'
 import { repairParamsSchema } from '../utils/repairSchemas.js'
 import sharedRateLimit from '../middleware/sharedRateLimit.js'
+import requireCsrf from '../middleware/requireCsrf.js'
 
 const router = Router({ mergeParams: true })
 
 router.use(authenticate)
+router.use(requireCsrf)
 
 router.get(
   '/',
