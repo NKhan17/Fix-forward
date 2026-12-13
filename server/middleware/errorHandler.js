@@ -1,10 +1,11 @@
 import AppError from '../utils/AppError.js'
+import { logSecurityEvent } from '../utils/securityLogger.js'
 
 export function notFoundHandler(request, _response, next) {
   next(new AppError(`Route not found: ${request.method} ${request.path}`, 404, 'NOT_FOUND'))
 }
 
-export function errorHandler(error, _request, response, _next) {
+export function errorHandler(error, request, response, _next) {
   let normalizedError = error
 
   if (error?.code === 11000) {
@@ -16,7 +17,7 @@ export function errorHandler(error, _request, response, _next) {
         'ACTIVE_QUOTATION_EXISTS',
       )
     } else {
-      normalizedError = new AppError('An account with this email already exists', 409, 'EMAIL_ALREADY_EXISTS')
+      normalizedError = new AppError('Unable to create this account', 409, 'ACCOUNT_UNAVAILABLE')
     }
   } else if (error?.code === 'LIMIT_FILE_SIZE') {
     normalizedError = new AppError('Image must be 5 MB or smaller', 413, 'IMAGE_TOO_LARGE')
@@ -32,9 +33,12 @@ export function errorHandler(error, _request, response, _next) {
   const isExpectedError = normalizedError instanceof AppError
 
   if (!isExpectedError) {
-    console.error('Unhandled API error', {
-      name: error?.name || 'Error',
+    logSecurityEvent('unexpected_api_error', {
+      requestId: request.requestId,
+      method: request.method,
+      path: request.path,
       code: error?.code,
+      reason: error?.name || 'Error',
     })
   }
 
@@ -42,6 +46,7 @@ export function errorHandler(error, _request, response, _next) {
     error: {
       code: normalizedError.code || 'INTERNAL_ERROR',
       message: isExpectedError ? normalizedError.message : 'An unexpected error occurred',
+      requestId: request.requestId,
     },
   }
 

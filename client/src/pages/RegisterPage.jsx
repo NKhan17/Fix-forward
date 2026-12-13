@@ -25,6 +25,8 @@ export default function RegisterPage() {
     description: '',
     serviceCategories: ['laptops'],
     serviceAreas: '',
+    privacyAccepted: false,
+    termsAccepted: false,
   })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -54,6 +56,8 @@ export default function RegisterPage() {
       email: values.email,
       password: values.password,
       role,
+      privacyAccepted: values.privacyAccepted,
+      termsAccepted: values.termsAccepted,
     }
     if (role === 'provider') {
       details.businessName = values.businessName
@@ -140,6 +144,14 @@ export default function RegisterPage() {
                 </label>
               </>
             )}
+            <label className="flex items-start gap-3 text-sm leading-6 text-[var(--slate-700)] sm:col-span-2">
+              <input checked={values.privacyAccepted} className="mt-1" onChange={(event) => update('privacyAccepted', event.target.checked)} required type="checkbox" />
+              <span>I have reviewed the <Link className="font-semibold text-[var(--royal-800)] underline" to="/privacy" target="_blank">Privacy Policy</Link> and understand how FixForward processes account, repair and optional location data.</span>
+            </label>
+            <label className="flex items-start gap-3 text-sm leading-6 text-[var(--slate-700)] sm:col-span-2">
+              <input checked={values.termsAccepted} className="mt-1" onChange={(event) => update('termsAccepted', event.target.checked)} required type="checkbox" />
+              <span>I have reviewed the <Link className="font-semibold text-[var(--royal-800)] underline" to="/terms" target="_blank">Terms of Service</Link>. I understand that terms requiring owner/legal review are not yet approved legal guarantees.</span>
+            </label>
             <button className="mt-1 rounded-xl bg-[var(--royal-800)] px-5 py-3.5 text-sm font-semibold text-on-brand transition hover:bg-[var(--navy-950)] disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2" disabled={submitting || (role === 'provider' && values.serviceCategories.length === 0)} type="submit">
               {submitting ? 'Creating account…' : role === 'provider' ? 'Apply as a repair provider' : 'Create customer account'}
             </button>

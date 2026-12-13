@@ -5,6 +5,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import request from 'supertest'
 import { connectDatabase } from '../config/db.js'
 import Provider from '../models/Provider.js'
+import DataRequest from '../models/DataRequest.js'
 import RepairRequest from '../models/RepairRequest.js'
 import Review from '../models/Review.js'
 import User from '../models/User.js'
@@ -30,6 +31,7 @@ const repairInput = {
 describe('provider profile and locality matching', () => {
   let database
   let app
+  let registrationIpCounter = 0
 
   before(async () => {
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
@@ -39,6 +41,7 @@ describe('provider profile and locality matching', () => {
     await Promise.all([
       User.init(),
       Provider.init(),
+      DataRequest.init(),
       RepairRequest.init(),
       Review.init(),
     ])
@@ -51,17 +54,22 @@ describe('provider profile and locality matching', () => {
   })
 
   beforeEach(async () => {
+    registrationIpCounter = 0
     await Promise.all([
       User.deleteMany({}),
       Provider.deleteMany({}),
+      DataRequest.deleteMany({}),
+      mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
       RepairRequest.deleteMany({}),
       Review.deleteMany({}),
     ])
   })
 
   async function registerCustomer(email = 'customer@example.com') {
+    registrationIpCounter += 1
     const response = await request(app)
       .post('/api/auth/register')
+      .set('X-Forwarded-For', `10.0.0.${registrationIpCounter}`)
       .send({ name: 'Repair Customer', email, password: 'secure-password-123' })
     assert.equal(response.status, 201)
     return { token: response.body.token, user: response.body.user }
@@ -73,8 +81,10 @@ describe('provider profile and locality matching', () => {
     categories = ['laptops'],
     verified = true,
   } = {}) {
+    registrationIpCounter += 1
     const response = await request(app)
       .post('/api/auth/register')
+      .set('X-Forwarded-For', `10.0.0.${registrationIpCounter}`)
       .send({
         name: 'Provider Owner',
         email,
@@ -108,6 +118,7 @@ describe('provider profile and locality matching', () => {
       email: 'other-provider@example.com',
       areas: ['Hebbal'],
     })
+
     const customer = await registerCustomer()
 
     const unauthenticated = await request(app).get('/api/providers/profile')
@@ -174,6 +185,32 @@ describe('provider profile and locality matching', () => {
     assert.deepEqual(providerOneStored.normalizedServiceAreas, ['hebbal'])
     assert.deepEqual(providerOneStored.normalizedCoveredPinCodes, ['560024'])
     assert.equal(providerOneStored.normalizedCoverageCity, 'bengaluru')
+  })
+
+  it('records authenticated data requests without exposing another account', async () => {
+    const provider = await registerProvider()
+    const customer = await registerCustomer()
+    const providerRequest = await request(app)
+      .post('/api/data-requests')
+      .set('Authorization', `Bearer ${provider.token}`)
+      .send({ requestType: 'correction', details: 'Correct my business address.' })
+    const customerRequest = await request(app)
+      .post('/api/data-requests')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ requestType: 'access' })
+    const anonymousRequest = await request(app)
+      .post('/api/data-requests')
+      .send({ requestType: 'deletion' })
+    const stored = await DataRequest.find({}).sort({ createdAt: 1 })
+
+    assert.equal(providerRequest.status, 201)
+    assert.equal(customerRequest.status, 201)
+    assert.equal(anonymousRequest.status, 401)
+    assert.equal(stored.length, 2)
+    assert.equal(stored[0].role, 'provider')
+    assert.equal(stored[0].requestType, 'correction')
+    assert.equal(stored[1].role, 'customer')
+    assert.equal(stored[1].requestType, 'access')
   })
 
   it('reuses the authenticated reverse-geocoding service for providers', async () => {

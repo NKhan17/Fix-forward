@@ -7,6 +7,7 @@ export function createAuthToken(userId) {
   }
 
   return jwt.sign({}, secret, {
+    algorithm: 'HS256',
     subject: userId.toString(),
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   })

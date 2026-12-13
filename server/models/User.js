@@ -44,6 +44,10 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
     savedAddress: { type: savedAddressSchema, default: null },
+    privacyPolicyVersion: { type: String, trim: true, default: '' },
+    privacyPolicyAcceptedAt: { type: Date, default: null },
+    termsVersion: { type: String, trim: true, default: '' },
+    termsAcceptedAt: { type: Date, default: null },
   },
   { timestamps: true },
 )
@@ -64,6 +68,10 @@ userSchema.set('toJSON', {
   transform(_document, result) {
     delete result.password
     delete result.__v
+    delete result.privacyPolicyVersion
+    delete result.privacyPolicyAcceptedAt
+    delete result.termsVersion
+    delete result.termsAcceptedAt
     return result
   },
 })

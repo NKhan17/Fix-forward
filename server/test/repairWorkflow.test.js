@@ -38,6 +38,7 @@ const quoteInput = {
 describe('repair and quotation workflow', () => {
   let database
   let app
+  let registrationIpCounter = 0
 
   before(async () => {
     process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-characters'
@@ -61,6 +62,7 @@ describe('repair and quotation workflow', () => {
   })
 
   beforeEach(async () => {
+    registrationIpCounter = 0
     await Promise.all([
       User.deleteMany({}),
       Provider.deleteMany({}),
@@ -68,12 +70,15 @@ describe('repair and quotation workflow', () => {
       Quotation.deleteMany({}),
       Review.deleteMany({}),
       RepairUpdate.deleteMany({}),
+      mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
     ])
   })
 
   async function registerCustomer(email = 'customer@example.com') {
+    registrationIpCounter += 1
     const response = await request(app)
       .post('/api/auth/register')
+      .set('X-Forwarded-For', `10.0.1.${registrationIpCounter}`)
       .send({ name: 'Repair Customer', email, password: 'secure-password-123' })
     assert.equal(response.status, 201, JSON.stringify(response.body))
     return { token: response.body.token, user: response.body.user }
@@ -85,8 +90,10 @@ describe('repair and quotation workflow', () => {
     areas = ['Northside'],
     verified = true,
   } = {}) {
+    registrationIpCounter += 1
     const response = await request(app)
       .post('/api/auth/register')
+      .set('X-Forwarded-For', `10.0.1.${registrationIpCounter}`)
       .send({
         name: 'Repair Provider',
         email,

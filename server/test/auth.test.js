@@ -49,6 +49,7 @@ describe('authentication API', () => {
 
   beforeEach(async () => {
     await Promise.all([User.deleteMany({}), Provider.deleteMany({})])
+    await mongoose.connection.db.collection('security_rate_limits').deleteMany({})
   })
 
   it('registers customers with hashed passwords and never returns the hash', async () => {
@@ -58,10 +59,29 @@ describe('authentication API', () => {
     assert.equal(response.body.user.role, 'customer')
     assert.ok(response.body.token)
     assert.equal(response.body.user.password, undefined)
+    assert.equal(response.body.user.privacyPolicyVersion, undefined)
 
     const storedUser = await User.findOne({ email: customer.email }).select('+password')
     assert.notEqual(storedUser.password, customer.password)
     assert.equal(await storedUser.comparePassword(customer.password), true)
+  })
+
+  it('records privacy and terms acceptance timestamps only when the user accepts', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({
+        ...customer,
+        email: 'consent@example.com',
+        privacyAccepted: true,
+        termsAccepted: true,
+      })
+
+    assert.equal(response.status, 201)
+    const storedUser = await User.findById(response.body.user._id)
+    assert.equal(storedUser.privacyPolicyVersion, '1.0')
+    assert.ok(storedUser.privacyPolicyAcceptedAt instanceof Date)
+    assert.equal(storedUser.termsVersion, '1.0')
+    assert.ok(storedUser.termsAcceptedAt instanceof Date)
   })
 
   it('creates provider profiles in the pending verification state', async () => {
@@ -109,7 +129,8 @@ describe('authentication API', () => {
 
     assert.equal(first.status, 201)
     assert.equal(duplicate.status, 409)
-    assert.equal(duplicate.body.error.code, 'EMAIL_ALREADY_EXISTS')
+    assert.equal(duplicate.body.error.code, 'ACCOUNT_UNAVAILABLE')
+    assert.equal(duplicate.body.error.message, 'Unable to create this account')
   })
 
   it('logs in valid users and rejects unknown users or incorrect passwords', async () => {
@@ -130,6 +151,19 @@ describe('authentication API', () => {
     assert.equal(validLogin.body.user.password, undefined)
     assert.equal(wrongPassword.status, 401)
     assert.equal(unknownUser.status, 401)
+  })
+
+  it('rate-limits repeated login attempts for the same email', async () => {
+    const attempts = []
+    for (let index = 0; index < 6; index += 1) {
+      attempts.push(await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'limited@example.com', password: 'wrong-password' }))
+    }
+
+    assert.deepEqual(attempts.slice(0, 5).map((response) => response.status), [401, 401, 401, 401, 401])
+    assert.equal(attempts[5].status, 429)
+    assert.equal(attempts[5].body.error.code, 'RATE_LIMITED')
   })
 
   it('protects the current-user endpoint and enforces role authorization', async () => {
@@ -192,7 +226,8 @@ describe('authentication API', () => {
       database: 'connected',
     })
     assert.equal(allowedOrigin.headers['access-control-allow-origin'], 'http://localhost:5173')
-    assert.equal(deniedOrigin.headers['access-control-allow-origin'], 'http://localhost:5173')
-    assert.notEqual(deniedOrigin.headers['access-control-allow-origin'], 'https://untrusted.example')
+    assert.equal(deniedOrigin.headers['access-control-allow-origin'], undefined)
+    assert.equal(allowedOrigin.headers['x-content-type-options'], 'nosniff')
+    assert.ok(allowedOrigin.headers['x-request-id'])
   })
 })

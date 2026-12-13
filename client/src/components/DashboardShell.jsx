@@ -13,12 +13,14 @@ export default function DashboardShell() {
           { label: 'Assigned jobs', to: '/provider/jobs', icon: Wrench },
           { label: 'Completed work', to: '/provider/history', icon: Clock3 },
           { label: 'Vendor profile', to: '/provider/profile', icon: UserRound },
+          { label: 'Privacy request', to: '/provider/data-request', icon: UserRound },
         ]
       : [
           { label: 'Overview', to: '/customer', icon: Gauge },
           { label: 'New repair request', to: '/customer/repairs/new', icon: FilePlus2 },
           { label: 'Repair history', to: '/customer/history', icon: Clock3 },
           { label: 'Profile & address', to: '/customer/profile', icon: UserRound },
+          { label: 'Privacy request', to: '/customer/data-request', icon: UserRound },
         ]
 
   return (
@@ -78,6 +80,10 @@ export default function DashboardShell() {
             <Link className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--royal-800)]" to="/">
               About FixForward <ArrowUpRight aria-hidden="true" size={14} />
             </Link>
+            <div className="mt-3 flex gap-3 text-xs">
+              <Link className="font-semibold text-[var(--royal-800)]" to="/privacy">Privacy</Link>
+              <Link className="font-semibold text-[var(--royal-800)]" to="/terms">Terms</Link>
+            </div>
           </div>
         </aside>
         <main className="min-w-0">

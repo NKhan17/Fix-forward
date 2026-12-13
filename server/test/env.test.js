@@ -21,6 +21,18 @@ describe('server environment configuration', () => {
     assert.equal(config.nodeEnv, 'production')
     assert.equal(config.port, 10000)
     assert.equal(config.clientUrl, 'https://fixforward.example')
+    assert.deepEqual(config.clientUrls, ['https://fixforward.example'])
+  })
+
+  it('accepts a strict comma-separated production CORS allowlist', () => {
+    const config = loadConfig({
+      ...validProductionEnvironment,
+      CLIENT_URL: 'https://fixforward.example, https://preview.fixforward.example',
+    })
+    assert.deepEqual(config.clientUrls, [
+      'https://fixforward.example',
+      'https://preview.fixforward.example',
+    ])
   })
 
   it('rejects invalid JWT settings and non-origin client URLs', () => {

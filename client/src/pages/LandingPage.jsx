@@ -210,6 +210,8 @@ export default function LandingPage() {
             <a className="hover:text-[var(--royal-800)]" href="#about">About</a>
             <Link className="hover:text-[var(--royal-800)]" to="/login">Log in</Link>
             <Link className="hover:text-[var(--royal-800)]" to="/register">Create account</Link>
+            <Link className="hover:text-[var(--royal-800)]" to="/privacy">Privacy Policy</Link>
+            <Link className="hover:text-[var(--royal-800)]" to="/terms">Terms of Service</Link>
           </nav>
         </div>
         <p className="border-t border-[var(--slate-200)] py-4 text-center text-xs text-[var(--slate-400)]">© {currentYear} FixForward</p>

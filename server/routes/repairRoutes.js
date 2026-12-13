@@ -17,12 +17,19 @@ import authorizeRoles from '../middleware/authorizeRoles.js'
 import validate, { validateParams } from '../middleware/validate.js'
 import { cancelRepairSchema, createRepairSchema, repairParamsSchema, updateRepairSchema } from '../utils/repairSchemas.js'
 import { collectionSchema, progressSchema } from '../utils/quotationSchemas.js'
+import sharedRateLimit from '../middleware/sharedRateLimit.js'
 
 const router = Router()
 
 router.use(authenticate)
 
-router.post('/', authorizeRoles('customer'), validate(createRepairSchema), create)
+router.post(
+  '/',
+  authorizeRoles('customer'),
+  validate(createRepairSchema),
+  sharedRateLimit({ name: 'repair-create', limit: 20, windowMs: 60 * 60 * 1000, keyFrom: 'user' }),
+  create,
+)
 router.get('/', authorizeRoles('customer'), listMine)
 router.get('/open', authorizeRoles('provider'), listOpen)
 router.get('/assigned', authorizeRoles('provider'), listAssigned)

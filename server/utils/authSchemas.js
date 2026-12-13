@@ -13,6 +13,8 @@ const registrationSchema = z
         message: 'Password must be no more than 72 bytes',
       }),
     role: z.enum(['customer', 'provider']).default('customer'),
+    privacyAccepted: z.boolean().optional(),
+    termsAccepted: z.boolean().optional(),
     businessName: z.string().trim().min(2).max(120).optional(),
     description: z.string().trim().max(1000).optional(),
     serviceCategories: z

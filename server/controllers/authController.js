@@ -3,17 +3,40 @@ import User from '../models/User.js'
 import AppError from '../utils/AppError.js'
 import asyncHandler from '../utils/asyncHandler.js'
 import { createAuthToken } from '../utils/tokens.js'
+import { logSecurityEvent } from '../utils/securityLogger.js'
 import { getProviderProfile } from '../services/providerProfileService.js'
 
 export const register = asyncHandler(async (request, response) => {
-  const { name, email, password, role } = request.validatedBody
+  const {
+    name,
+    email,
+    password,
+    role,
+    privacyAccepted,
+    termsAccepted,
+  } = request.validatedBody
   const existingUser = await User.exists({ email })
 
   if (existingUser) {
-    throw new AppError('An account with this email already exists', 409, 'EMAIL_ALREADY_EXISTS')
+    logSecurityEvent('registration_rejected', {
+      requestId: request.requestId,
+      method: request.method,
+      path: request.path,
+      reason: 'account_unavailable',
+    })
+    throw new AppError('Unable to create this account', 409, 'ACCOUNT_UNAVAILABLE')
   }
 
-  const user = await User.create({ name, email, password, role })
+  const user = await User.create({
+    name,
+    email,
+    password,
+    role,
+    privacyPolicyVersion: privacyAccepted ? '1.0' : '',
+    privacyPolicyAcceptedAt: privacyAccepted ? new Date() : null,
+    termsVersion: termsAccepted ? '1.0' : '',
+    termsAcceptedAt: termsAccepted ? new Date() : null,
+  })
   let provider
 
   if (role === 'provider') {
@@ -52,6 +75,12 @@ export const login = asyncHandler(async (request, response) => {
   const user = await User.findOne({ email }).select('+password')
 
   if (!user || !(await user.comparePassword(password))) {
+    logSecurityEvent('login_failed', {
+      requestId: request.requestId,
+      method: request.method,
+      path: request.path,
+      reason: 'invalid_credentials',
+    })
     throw new AppError('Email or password is incorrect', 401, 'INVALID_CREDENTIALS')
   }
 

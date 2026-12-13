@@ -12,14 +12,29 @@ coverage/
 # Environment files (keep examples tracked)
 .env
 .env.*
+.env.local
+.env.*.local
 !.env.example
 **/.env
 **/.env.*
+**/.env.local
+**/.env.*.local
 !**/.env.example
 
 # Logs and local tooling
 *.log
 npm-debug.log*
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Local certificates and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local tooling
 .DS_Store
 .idea/
 .vscode/*

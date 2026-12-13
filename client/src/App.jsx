@@ -5,6 +5,7 @@ import AdminDashboard from './pages/AdminDashboard'
 import CustomerDashboard from './pages/CustomerDashboard'
 import CustomerHistoryPage from './pages/CustomerHistoryPage'
 import CustomerProfilePage from './pages/CustomerProfilePage'
+import DataRequestPage from './pages/DataRequestPage'
 import CustomerRepairPage from './pages/CustomerRepairPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -15,7 +16,9 @@ import ProviderJobsPage from './pages/ProviderJobsPage'
 import ProviderOpenPage from './pages/ProviderOpenPage'
 import ProviderProfilePage from './pages/ProviderProfilePage'
 import ProviderRequestPage from './pages/ProviderRequestPage'
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage'
 import RegisterPage from './pages/RegisterPage'
+import TermsPage from './pages/TermsPage'
 
 function App() {
   return (
@@ -23,6 +26,8 @@ function App() {
       <Route element={<LandingPage />} path="/" />
       <Route element={<LoginPage />} path="/login" />
       <Route element={<RegisterPage />} path="/register" />
+      <Route element={<PrivacyPolicyPage />} path="/privacy" />
+      <Route element={<TermsPage />} path="/terms" />
       <Route element={<ProtectedRoute roles={['customer']} />}>
         <Route element={<DashboardShell />}>
           <Route element={<CustomerDashboard />} path="/customer" />
@@ -30,6 +35,7 @@ function App() {
           <Route element={<CustomerRepairPage />} path="/customer/repairs/:repairRequestId" />
           <Route element={<CustomerHistoryPage />} path="/customer/history" />
           <Route element={<CustomerProfilePage />} path="/customer/profile" />
+          <Route element={<DataRequestPage />} path="/customer/data-request" />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['provider']} />}>
@@ -40,6 +46,7 @@ function App() {
           <Route element={<ProviderJobsPage />} path="/provider/jobs" />
           <Route element={<ProviderHistoryPage />} path="/provider/history" />
           <Route element={<ProviderProfilePage />} path="/provider/profile" />
+          <Route element={<DataRequestPage />} path="/provider/data-request" />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['admin']} />}>

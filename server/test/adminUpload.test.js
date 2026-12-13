@@ -28,7 +28,12 @@ describe('admin verification and image upload access', () => {
   })
 
   beforeEach(async () => {
-    await Promise.all([User.deleteMany({}), Provider.deleteMany({}), RepairRequest.deleteMany({})])
+    await Promise.all([
+      User.deleteMany({}),
+      Provider.deleteMany({}),
+      RepairRequest.deleteMany({}),
+      mongoose.connection.db.collection('security_rate_limits').deleteMany({}),
+    ])
   })
 
   async function registerCustomer(email = 'customer@example.com') {
