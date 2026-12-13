@@ -1,5 +1,8 @@
 import User from '../models/User.js'
-import { reverseGeocode } from '../services/reverseGeocodeService.js'
+import {
+  getReverseGeocodeAttribution,
+  reverseGeocode,
+} from '../services/reverseGeocodeService.js'
 import asyncHandler from '../utils/asyncHandler.js'
 
 function profileFields(user) {
@@ -31,9 +34,6 @@ export const lookupAddress = asyncHandler(async (request, response) => {
   const address = await reverseGeocode(latitude, longitude)
   response.json({
     address,
-    attribution: {
-      label: '© OpenStreetMap contributors',
-      url: 'https://www.openstreetmap.org/copyright',
-    },
+    attribution: getReverseGeocodeAttribution(),
   })
 })
