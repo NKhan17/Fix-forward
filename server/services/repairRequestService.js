@@ -3,12 +3,9 @@ import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import AppError from '../utils/AppError.js'
+import { providerMatchesRepairLocation } from '../utils/localityMatching.js'
 import { attachProviderRatings, listCustomerReviews } from './reviewService.js'
 import withTransaction from './transaction.js'
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
 
 function notFound() {
   return new AppError('Repair request not found', 404, 'REPAIR_NOT_FOUND')
@@ -40,7 +37,10 @@ export async function createRepairRequest(customerId, data) {
 
 export async function listCustomerRequests(customerId) {
   const repairs = await RepairRequest.find({ customer: customerId })
-    .populate('selectedProvider', 'businessName description serviceCategories')
+    .populate(
+      'selectedProvider',
+      'businessName description serviceCategories serviceAreas verificationStatus profileImage',
+    )
     .sort({ createdAt: -1 })
   return attachProviderRatings(repairs, 'selectedProvider')
 }
@@ -54,33 +54,37 @@ export async function listRelevantOpenRequests(userId) {
     throw new AppError('Provider verification is required to view open requests', 403, 'PROVIDER_NOT_VERIFIED')
   }
 
-  const areaPatterns = provider.serviceAreas
-    .flatMap((area) => area.split(','))
-    .map((area) => area.trim())
-    .filter(Boolean)
-    .map((area) => new RegExp(`^${escapeRegex(area)}$`, 'i'))
-
-  return RepairRequest.find({
+  const repairs = await RepairRequest.find({
     status: { $in: ['REPORTED', 'QUOTED'] },
     deviceCategory: { $in: provider.serviceCategories },
-    $or: [
-      { 'location.city': { $in: areaPatterns } },
-      { 'location.region': { $in: areaPatterns } },
-      { 'location.country': { $in: areaPatterns } },
-    ],
   })
     .select(
-      'deviceCategory title brand model issueCategory description images location.city location.region location.country status createdAt updatedAt',
+      'deviceCategory title brand model issueCategory description images location.houseBuilding location.streetArea location.city location.region location.country location.postalCode location.landmark status createdAt updatedAt',
     )
     .sort({ createdAt: -1 })
-    .limit(100)
+    .lean()
+
+  return repairs
+    .filter((repair) => providerMatchesRepairLocation(provider, repair.location))
+    .slice(0, 100)
+    .map((repair) => ({
+      ...repair,
+      location: {
+        city: repair.location.city,
+        region: repair.location.region,
+        country: repair.location.country,
+      },
+    }))
 }
 
 export async function getCustomerRepairRequest(customerId, repairRequestId) {
   const repair = await RepairRequest.findOne({
     _id: repairRequestId,
     customer: customerId,
-  }).populate('selectedProvider', 'businessName description serviceCategories')
+  }).populate(
+    'selectedProvider',
+    'businessName description serviceCategories serviceAreas verificationStatus profileImage',
+  )
 
   if (!repair) {
     throw notFound()

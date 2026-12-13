@@ -152,6 +152,10 @@ describe('admin verification and image upload access', () => {
       .post('/api/uploads/images')
       .set('Authorization', `Bearer ${provider.token}`)
       .attach('image', png, { filename: 'device.png', contentType: 'image/png' })
+    const customerDeniedLogo = await request(app)
+      .post('/api/uploads/provider-logo')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .attach('image', png, { filename: 'logo.png', contentType: 'image/png' })
     const invalidContent = await request(app)
       .post('/api/uploads/images')
       .set('Authorization', `Bearer ${customer.token}`)
@@ -179,6 +183,7 @@ describe('admin verification and image upload access', () => {
     const savedValues = cloudinaryKeys.map((key) => process.env[key])
     cloudinaryKeys.forEach((key) => delete process.env[key])
     let unconfigured
+    let providerLogoUnconfigured
     try {
       unconfigured = await request(app)
         .post('/api/uploads/images')
@@ -193,9 +198,25 @@ describe('admin verification and image upload access', () => {
         }
       })
     }
+    cloudinaryKeys.forEach((key) => delete process.env[key])
+    try {
+      providerLogoUnconfigured = await request(app)
+        .post('/api/uploads/provider-logo')
+        .set('Authorization', `Bearer ${provider.token}`)
+        .attach('image', png, { filename: 'logo.png', contentType: 'image/png' })
+    } finally {
+      cloudinaryKeys.forEach((key, index) => {
+        if (savedValues[index] === undefined) {
+          delete process.env[key]
+        } else {
+          process.env[key] = savedValues[index]
+        }
+      })
+    }
 
     assert.equal(noToken.status, 401)
     assert.equal(providerDenied.status, 403)
+    assert.equal(customerDeniedLogo.status, 403)
     assert.equal(invalidContent.status, 400)
     assert.equal(unsupportedMime.status, 400)
     assert.equal(unsupportedMime.body.error.code, 'INVALID_IMAGE_TYPE')
@@ -203,5 +224,7 @@ describe('admin verification and image upload access', () => {
     assert.equal(oversized.body.error.code, 'IMAGE_TOO_LARGE')
     assert.equal(unconfigured.status, 503)
     assert.equal(unconfigured.body.error.code, 'CLOUDINARY_NOT_CONFIGURED')
+    assert.equal(providerLogoUnconfigured.status, 503)
+    assert.equal(providerLogoUnconfigured.body.error.code, 'CLOUDINARY_NOT_CONFIGURED')
   })
 })

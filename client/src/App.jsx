@@ -13,6 +13,7 @@ import ProviderDashboard from './pages/ProviderDashboard'
 import ProviderHistoryPage from './pages/ProviderHistoryPage'
 import ProviderJobsPage from './pages/ProviderJobsPage'
 import ProviderOpenPage from './pages/ProviderOpenPage'
+import ProviderProfilePage from './pages/ProviderProfilePage'
 import ProviderRequestPage from './pages/ProviderRequestPage'
 import RegisterPage from './pages/RegisterPage'
 
@@ -38,6 +39,7 @@ function App() {
           <Route element={<ProviderRequestPage />} path="/provider/requests/:repairRequestId" />
           <Route element={<ProviderJobsPage />} path="/provider/jobs" />
           <Route element={<ProviderHistoryPage />} path="/provider/history" />
+          <Route element={<ProviderProfilePage />} path="/provider/profile" />
         </Route>
       </Route>
       <Route element={<ProtectedRoute roles={['admin']} />}>

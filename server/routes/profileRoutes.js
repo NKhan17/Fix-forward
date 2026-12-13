@@ -8,9 +8,14 @@ import { reverseGeocodeSchema } from '../utils/reverseGeocodeSchemas.js'
 
 const router = Router()
 
-router.use(authenticate, authorizeRoles('customer'))
-router.post('/reverse-geocode', validate(reverseGeocodeSchema), lookupAddress)
-router.get('/', getProfile)
-router.patch('/', validate(updateProfileSchema), updateProfile)
+router.use(authenticate)
+router.post(
+  '/reverse-geocode',
+  authorizeRoles('customer', 'provider'),
+  validate(reverseGeocodeSchema),
+  lookupAddress,
+)
+router.get('/', authorizeRoles('customer'), getProfile)
+router.patch('/', authorizeRoles('customer'), validate(updateProfileSchema), updateProfile)
 
 export default router

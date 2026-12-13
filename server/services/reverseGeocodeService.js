@@ -27,6 +27,8 @@ function normalizeAddress(address) {
       'road',
       'pedestrian',
       'residential',
+    ]),
+    locality: firstAddressValue(address, [
       'neighbourhood',
       'suburb',
       'city_district',

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { uploadImage } from '../controllers/uploadController.js'
+import { uploadImage, uploadLogo } from '../controllers/uploadController.js'
 import authenticate from '../middleware/authenticate.js'
 import authorizeRoles from '../middleware/authorizeRoles.js'
 import { receiveRepairImage, validateRepairImage } from '../middleware/repairImageUpload.js'
@@ -13,6 +13,15 @@ router.post(
   receiveRepairImage,
   validateRepairImage,
   uploadImage,
+)
+
+router.post(
+  '/provider-logo',
+  authenticate,
+  authorizeRoles('provider'),
+  receiveRepairImage,
+  validateRepairImage,
+  uploadLogo,
 )
 
 export default router

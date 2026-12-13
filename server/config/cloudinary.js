@@ -57,3 +57,40 @@ export function uploadRepairImage(buffer) {
     uploadStream.end(buffer)
   })
 }
+
+export function uploadProviderLogo(buffer) {
+  const client = configureCloudinary()
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = client.uploader.upload_stream(
+      {
+        folder: 'fixforward/provider-profiles',
+        resource_type: 'image',
+        allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+        transformation: [
+          { width: 512, height: 512, crop: 'limit' },
+          { quality: 'auto', fetch_format: 'auto' },
+        ],
+      },
+      (error, result) => {
+        if (error) {
+          console.error('Cloudinary provider logo upload failed', { code: error.http_code })
+          reject(new AppError('Provider logo upload failed; please try again', 502, 'IMAGE_UPLOAD_FAILED'))
+          return
+        }
+        if (!result?.secure_url?.startsWith('https://')) {
+          reject(new AppError('Cloudinary did not return a secure image URL', 502, 'IMAGE_UPLOAD_FAILED'))
+          return
+        }
+
+        resolve({
+          url: result.secure_url,
+          format: result.format,
+          bytes: result.bytes,
+        })
+      },
+    )
+
+    uploadStream.end(buffer)
+  })
+}

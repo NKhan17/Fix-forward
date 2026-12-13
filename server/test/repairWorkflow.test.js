@@ -207,6 +207,8 @@ describe('repair and quotation workflow', () => {
     assert.equal(competingQuote.status, 201)
     assert.equal(comparison.status, 200)
     assert.equal(comparison.body.quotations.length, 2)
+    assert.deepEqual(comparison.body.quotations[0].provider.serviceAreas, ['Northside'])
+    assert.equal(comparison.body.quotations[0].provider.verificationStatus, 'verified')
     assert.equal(accepted.status, 200)
     assert.equal(repeatedAcceptance.status, 409)
     assert.equal(competingStatusUpdate.status, 403)
@@ -215,7 +217,6 @@ describe('repair and quotation workflow', () => {
     assert.equal(ready.status, 200)
     assert.equal(collected.status, 200)
     assert.equal(collected.body.repair.status, 'COLLECTED')
-
     const storedQuotes = await Quotation.find({ repairRequest: repair._id })
     assert.equal(
       storedQuotes.find((quote) => quote._id.toString() === selectedQuote.body.quotation._id).status,
@@ -431,7 +432,7 @@ describe('repair and quotation workflow', () => {
     const firstProvider = await registerProvider()
     const secondProvider = await registerProvider({
       email: 'second-provider@example.com',
-      areas: ['Springfield'],
+      areas: ['Northside'],
     })
     const otherCustomer = await registerCustomer('other@example.com')
     const repair = await createRepair(customer)
@@ -549,6 +550,10 @@ describe('repair and quotation workflow', () => {
     assert.deepEqual(
       details.body.updates.map((update) => update.toStatus),
       ['REPORTED', 'QUOTED', 'ACCEPTED', 'REPAIRING', 'READY', 'COLLECTED'],
+    )
+    assert.deepEqual(
+      details.body.repair.selectedProvider.serviceAreas,
+      ['Northside'],
     )
     assert.equal(details.body.updates[3].note, 'Replacement part installed.')
     assert.equal(details.body.updates[5].note, 'Collected from the repair shop.')
@@ -710,12 +715,13 @@ describe('repair and quotation workflow', () => {
         .send(coordinates)
 
       assert.equal(anonymous.status, 401)
-      assert.equal(providerLookup.status, 403)
+      assert.equal(providerLookup.status, 200)
       assert.equal(invalidCoordinates.status, 400)
       assert.equal(lookup.status, 200)
       assert.deepEqual(lookup.body.address, {
         houseBuilding: '18',
         streetArea: 'Maple Street',
+        locality: '',
         city: 'Springfield',
         state: 'Massachusetts',
         country: 'United States',
@@ -826,7 +832,11 @@ describe('repair and quotation workflow', () => {
     const quotations = await request(app)
       .get(`/api/repairs/${secondRepair._id}/quotations`)
       .set('Authorization', `Bearer ${customer.token}`)
+    const providerProfile = await request(app)
+      .get('/api/providers/profile')
+      .set('Authorization', `Bearer ${provider.token}`)
 
     assert.deepEqual(quotations.body.quotations[0].provider.rating, { average: 3, count: 2 })
+    assert.deepEqual(providerProfile.body.provider.rating, { average: 3, count: 2 })
   })
 })

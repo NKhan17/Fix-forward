@@ -1,4 +1,22 @@
 import mongoose from 'mongoose'
+import {
+  normalizeLocality,
+  normalizePinCodeValues,
+  normalizeServiceAreaValues,
+} from '../utils/localityMatching.js'
+
+const shopAddressSchema = new mongoose.Schema(
+  {
+    houseBuilding: { type: String, required: true, trim: true, maxlength: 120 },
+    streetArea: { type: String, required: true, trim: true, maxlength: 160 },
+    locality: { type: String, trim: true, maxlength: 100, default: '' },
+    city: { type: String, required: true, trim: true, maxlength: 100 },
+    state: { type: String, required: true, trim: true, maxlength: 100 },
+    pinCode: { type: String, required: true, trim: true, maxlength: 20 },
+    landmark: { type: String, trim: true, maxlength: 120, default: '' },
+  },
+  { _id: false },
+)
 
 const providerSchema = new mongoose.Schema(
   {
@@ -19,6 +37,24 @@ const providerSchema = new mongoose.Schema(
       trim: true,
       maxlength: 1000,
       default: '',
+    },
+    contactNumber: { type: String, trim: true, maxlength: 20, default: '' },
+    shopAddress: { type: shopAddressSchema, default: null },
+    profileImage: {
+      type: String,
+      trim: true,
+      default: '',
+      validate: {
+        validator(value) {
+          if (!value) return true
+          try {
+            return new URL(value).protocol === 'https:'
+          } catch {
+            return false
+          }
+        },
+        message: 'Provider profile images must use HTTPS',
+      },
     },
     serviceCategories: {
       type: [
@@ -48,6 +84,21 @@ const providerSchema = new mongoose.Schema(
         message: 'Add at least one service area',
       },
     },
+    normalizedServiceAreas: {
+      type: [String],
+      default: [],
+    },
+    cityWideCoverage: { type: Boolean, default: false },
+    coverageCity: { type: String, trim: true, maxlength: 100, default: '' },
+    normalizedCoverageCity: { type: String, default: '' },
+    coveredPinCodes: {
+      type: [String],
+      default: [],
+    },
+    normalizedCoveredPinCodes: {
+      type: [String],
+      default: [],
+    },
     verificationStatus: {
       type: String,
       enum: ['pending', 'verified', 'rejected'],
@@ -66,6 +117,15 @@ const providerSchema = new mongoose.Schema(
 )
 
 providerSchema.index({ owner: 1 }, { unique: true })
+providerSchema.index({ normalizedServiceAreas: 1, verificationStatus: 1 })
+providerSchema.index({ normalizedCoveredPinCodes: 1 })
+providerSchema.index({ normalizedCoverageCity: 1, cityWideCoverage: 1 })
+
+providerSchema.pre('save', function normalizeCoverageValues() {
+  this.normalizedServiceAreas = normalizeServiceAreaValues(this.serviceAreas)
+  this.normalizedCoveredPinCodes = normalizePinCodeValues(this.coveredPinCodes)
+  this.normalizedCoverageCity = normalizeLocality(this.coverageCity)
+})
 
 const Provider = mongoose.model('Provider', providerSchema)
 

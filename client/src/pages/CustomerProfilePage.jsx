@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from '../components/StateViews'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
+import { getCurrentAddress, getLocationErrorMessage } from '../utils/location'
 
 const emptyAddress = {
   houseBuilding: '',
@@ -62,28 +63,10 @@ export default function CustomerProfilePage() {
     setLocationMessage('')
     setLocationAttribution(null)
     setNotice('')
-    if (!window.isSecureContext) {
-      setLocationStatus('error')
-      setLocationMessage('Current location requires HTTPS or localhost. You can enter your address manually.')
-      return
-    }
-    if (!navigator.geolocation) {
-      setLocationStatus('error')
-      setLocationMessage('This browser does not support location access. You can enter your address manually.')
-      return
-    }
-
     try {
-      const position = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: false,
-          maximumAge: 0,
-          timeout: 12000,
-        })
-      })
-      const { data } = await api.post('/profile/reverse-geocode', {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
+      const data = await getCurrentAddress(async (coordinates) => {
+        const response = await api.post('/profile/reverse-geocode', coordinates)
+        return response.data
       })
       setValues((current) => ({
         ...current,
@@ -101,16 +84,8 @@ export default function CustomerProfilePage() {
       setLocationStatus('success')
       setLocationMessage('Location found. Review and edit the address, then select Save profile to confirm it.')
     } catch (locationError) {
-      const geolocationMessages = {
-        1: 'Location permission was denied. Allow access in your browser settings or enter the address manually.',
-        2: 'Your current location could not be determined. Try again or enter the address manually.',
-        3: 'Finding your location timed out. Try again or enter the address manually.',
-      }
-      const message = typeof locationError?.code === 'number'
-        ? geolocationMessages[locationError.code] || 'Location could not be determined. Enter the address manually.'
-        : `We could not look up an address for that location. ${getErrorMessage(locationError)} You can enter it manually.`
       setLocationStatus('error')
-      setLocationMessage(message)
+      setLocationMessage(getLocationErrorMessage(locationError))
     }
   }
 

@@ -48,9 +48,17 @@ All endpoints other than registration, login, and health require `Authorization:
 
 - `GET /api/profile` — customer reads their own account details and private saved address.
 - `PATCH /api/profile` — customer updates their name, email, and/or structured saved address. Role and verification fields are not editable through this endpoint.
-- `POST /api/profile/reverse-geocode` — authenticated customer sends coordinates from an explicit browser location request and receives editable address fields. The endpoint does not save coordinates or profile changes.
+- `POST /api/profile/reverse-geocode` — authenticated customer or provider sends coordinates from an explicit browser location request and receives editable address fields. The endpoint does not save coordinates or profile changes.
 
-The current-location option uses the public OpenStreetMap Nominatim reverse-geocoding service through the backend (no API key or additional environment variable is required). Coordinates are sent to Nominatim only after the customer clicks the location button; the server rate-limits requests and temporarily caches lookups. The profile page credits OpenStreetMap contributors. Browser geolocation requires HTTPS or localhost.
+The current-location option uses the public OpenStreetMap Nominatim reverse-geocoding service through the backend (no API key or additional environment variable is required). The customer profile and vendor profile share the same browser geolocation/reverse-geocoding utility and authenticated endpoint. Coordinates are sent to Nominatim only after the customer or vendor clicks the location button; the server rate-limits requests and temporarily caches lookups. Vendor detection remains a draft until the vendor confirms it, and coordinates are not stored. The profile pages credit OpenStreetMap contributors. Browser geolocation requires HTTPS or localhost.
+
+### Provider profiles
+
+- `GET /api/providers/profile` — authenticated provider reads their own business profile, verification status, and stored review summary.
+- `PATCH /api/providers/profile` — authenticated provider updates permitted business fields. Verification status, ratings, review counts, and administrative fields cannot be changed through this endpoint.
+- `POST /api/uploads/provider-logo` — authenticated provider uploads an optional JPEG, PNG, or WebP shop logo through the existing Cloudinary configuration.
+
+Provider profiles contain business contact details, a structured shop address, repair categories, display service areas, explicit city-wide coverage, and explicit PIN-code coverage. Service areas are stored as display values plus normalized comparison values. Existing provider records with only display service areas remain compatible because matching safely normalizes them at runtime.
 
 ### Provider verification and platform overview
 
@@ -64,7 +72,7 @@ There are no default admin credentials and no public admin sign-up. Provision th
 
 - `POST /api/repairs` — customer creates a request. Accepts category, brand, model, issue category, description, up to five HTTPS image URLs, and a request-specific location. House/building, street/area, city, region, country, postal code, and optional landmark are stored with that repair.
 - `GET /api/repairs` — list the authenticated customer's requests.
-- `GET /api/repairs/open` — verified provider lists open requests matching their categories and service areas. Customer identifiers, postal codes, and full street addresses are omitted.
+- `GET /api/repairs/open` — verified provider lists open requests matching their categories and normalized locality coverage. Customer identifiers, postal codes, and full street addresses are omitted.
 - `GET /api/repairs/assigned` — provider lists accepted/in-progress jobs assigned to their business, with the repair address, quotation details, and status timeline.
 - `GET /api/repairs/my-quotations` — provider lists their submitted quotations and associated repair request details.
 - `GET /api/repairs/history` — customer gets their requests and chronological updates; provider gets completed jobs assigned to their business.
@@ -80,6 +88,8 @@ There are no default admin credentials and no public admin sign-up. Provision th
 - `POST /api/uploads/images` — authenticated customer uploads one image using multipart field `image`; accepts JPEG, PNG, or WebP up to 5 MB and returns an HTTPS Cloudinary URL. Returns `503 CLOUDINARY_NOT_CONFIGURED` if server credentials are missing.
 
 The normal lifecycle is `REPORTED → QUOTED → ACCEPTED → REPAIRING → READY → COLLECTED`. Cancellation is a separate terminal path available only before quote acceptance. MongoDB transactions protect status changes, quote acceptance, and their history records; use a MongoDB Atlas deployment that supports transactions.
+
+Open-request matching extracts comma-separated components from the repair request's structured `houseBuilding`, `streetArea`, `region`, and `landmark` fields. It normalizes case, repeated whitespace, punctuation, and an explicit maintainable alias map (`Anand Nagar` ↔ `Anandnagar`). Matching uses exact normalized equality only; city and PIN code are handled separately. A provider can opt into city-wide coverage for a specific city or register explicit PIN codes. Existing provider service-area display values are preserved and normalized lazily when needed.
 
 The React client is available at `http://localhost:5173`. It provides a public landing page, customer and provider registration/login, role-protected dashboards, customer profile and saved-address management, repair request and quotation flows, provider ratings, tracking, repair history, and admin provider verification. Data views use the API and show empty states when the database has no records.
 

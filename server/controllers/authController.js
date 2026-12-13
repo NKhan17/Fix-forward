@@ -3,6 +3,7 @@ import User from '../models/User.js'
 import AppError from '../utils/AppError.js'
 import asyncHandler from '../utils/asyncHandler.js'
 import { createAuthToken } from '../utils/tokens.js'
+import { getProviderProfile } from '../services/providerProfileService.js'
 
 export const register = asyncHandler(async (request, response) => {
   const { name, email, password, role } = request.validatedBody
@@ -63,7 +64,7 @@ export const login = asyncHandler(async (request, response) => {
 export const getCurrentUser = asyncHandler(async (request, response) => {
   const provider =
     request.user.role === 'provider'
-      ? await Provider.findOne({ owner: request.user._id })
+      ? await getProviderProfile(request.user._id)
       : null
 
   response.json({

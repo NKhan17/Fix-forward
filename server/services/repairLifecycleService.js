@@ -120,7 +120,10 @@ export async function getRepairHistory(userId, role) {
 
   if (role === 'customer') {
     filter = { customer: userId }
-    populate = ['selectedProvider', 'businessName description serviceCategories']
+    populate = [
+      'selectedProvider',
+      'businessName description serviceCategories serviceAreas verificationStatus profileImage',
+    ]
   } else {
     const provider = await Provider.findOne({ owner: userId })
     if (!provider) {

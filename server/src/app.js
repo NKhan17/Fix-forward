@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import adminRoutes from '../routes/adminRoutes.js'
 import authRoutes from '../routes/authRoutes.js'
 import quotationRoutes from '../routes/quotationRoutes.js'
+import providerRoutes from '../routes/providerRoutes.js'
 import profileRoutes from '../routes/profileRoutes.js'
 import repairRoutes from '../routes/repairRoutes.js'
 import reviewRoutes from '../routes/reviewRoutes.js'
@@ -27,6 +28,7 @@ export function createApp({ clientUrl = process.env.CLIENT_URL || 'http://localh
   })
 
   app.use('/api/auth', authRoutes)
+  app.use('/api/providers', providerRoutes)
   app.use('/api/profile', profileRoutes)
   app.use('/api/admin', adminRoutes)
   app.use('/api/uploads', uploadRoutes)

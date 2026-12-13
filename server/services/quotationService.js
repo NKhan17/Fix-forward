@@ -3,6 +3,7 @@ import Quotation from '../models/Quotation.js'
 import RepairRequest from '../models/RepairRequest.js'
 import RepairUpdate from '../models/RepairUpdate.js'
 import AppError from '../utils/AppError.js'
+import { providerMatchesRepairLocation } from '../utils/localityMatching.js'
 import { attachProviderRatings } from './reviewService.js'
 import withTransaction from './transaction.js'
 
@@ -12,18 +13,6 @@ function repairNotFound() {
 
 function quotationNotFound() {
   return new AppError('Quotation not found', 404, 'QUOTATION_NOT_FOUND')
-}
-
-function providerServesLocation(provider, location) {
-  const serviceAreas = new Set(
-    provider.serviceAreas
-      .flatMap((area) => area.split(','))
-      .map((area) => area.trim().toLocaleLowerCase()),
-  )
-
-  return [location.city, location.region, location.country].some((area) =>
-    serviceAreas.has(area.toLocaleLowerCase()),
-  )
 }
 
 export async function listCustomerQuotations(customerId, repairRequestId) {
@@ -37,7 +26,10 @@ export async function listCustomerQuotations(customerId, repairRequestId) {
   }
 
   const quotations = await Quotation.find({ repairRequest: repairRequestId })
-    .populate('provider', 'businessName description serviceCategories')
+    .populate(
+      'provider',
+      'businessName description serviceCategories serviceAreas verificationStatus profileImage',
+    )
     .sort({ estimatedCost: 1, createdAt: 1 })
   return attachProviderRatings(quotations, 'provider')
 }
@@ -63,7 +55,7 @@ export async function createQuotation(userId, repairRequestId, data) {
     if (!provider.serviceCategories.includes(repair.deviceCategory)) {
       throw new AppError('This repair request is outside your service categories', 403, 'REQUEST_NOT_IN_SERVICE_AREA')
     }
-    if (!providerServesLocation(provider, repair.location)) {
+    if (!providerMatchesRepairLocation(provider, repair.location)) {
       throw new AppError('This repair request is outside your service area', 403, 'REQUEST_NOT_IN_SERVICE_AREA')
     }
 

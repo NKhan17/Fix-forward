@@ -12,6 +12,7 @@ export default function DashboardShell() {
           { label: 'Open requests', to: '/provider/open', icon: ClipboardList },
           { label: 'Assigned jobs', to: '/provider/jobs', icon: Wrench },
           { label: 'Completed work', to: '/provider/history', icon: Clock3 },
+          { label: 'Vendor profile', to: '/provider/profile', icon: UserRound },
         ]
       : [
           { label: 'Overview', to: '/customer', icon: Gauge },
