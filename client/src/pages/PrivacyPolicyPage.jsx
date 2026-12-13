@@ -73,7 +73,7 @@ export default function PrivacyPolicyPage() {
           <span className="grid size-12 place-items-center rounded-2xl surface-soft text-[var(--royal-700)]"><ShieldCheck aria-hidden="true" size={22} /></span>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--royal-600)]">Version 1.0 · Owner/legal review required</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Privacy Policy</h1>
-          <p className="mt-3 text-sm leading-7 text-[var(--slate-600)]">This policy describes the current FixForward implementation. It is an operational disclosure, not a legal compliance certification. The owner should review it under India’s Digital Personal Data Protection Act, 2023 and the phased Digital Personal Data Protection Rules, 2025 before public launch.</p>
+          <p className="mt-3 text-sm leading-7 text-[var(--slate-600)]">This policy describes the current FixForward implementation.</p>
 
           <div className="mt-8 space-y-8">
             {sections.map((section) => (
@@ -90,7 +90,7 @@ export default function PrivacyPolicyPage() {
 
           <section className="mt-8 rounded-2xl surface-soft p-5">
             <h2 className="font-semibold text-[var(--royal-800)]">Data requests and contact</h2>
-            <p className="mt-2 text-sm leading-6 text-[var(--slate-600)]">Authenticated customers and providers can submit access, correction or deletion requests from their account. A confirmed owner/legal contact address has not been configured in this repository. The owner must configure and verify that contact detail before launch.</p>
+            <p className="mt-2 text-sm leading-6 text-[var(--slate-600)]">Authenticated customers and providers can submit access, correction or deletion requests from their account. </p>
           </section>
         </article>
       </div>

@@ -12,7 +12,7 @@ const terms = [
   ['Platform limitations', 'FixForward provides a connection and workflow platform. It does not replace professional repair advice, contractual terms between users or applicable consumer protections.'],
   ['Third-party services', 'The platform relies on hosting, database, upload and geocoding providers. Their availability and processing terms may affect the service.'],
   ['Suspension and termination', 'Accounts or access may be restricted to protect users, investigate misuse or comply with legitimate operational or legal requirements.'],
-  ['Complaints and disputes', 'Users should report complaints through the configured support process. Complaint handling, governing law and dispute resolution require owner/legal review before launch.'],
+  ['Complaints and disputes', 'Users should report complaints through the configured support process.'],
 ]
 
 export default function TermsPage() {
@@ -26,7 +26,7 @@ export default function TermsPage() {
           <span className="grid size-12 place-items-center rounded-2xl surface-soft text-[var(--royal-700)]"><Scale aria-hidden="true" size={22} /></span>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--royal-600)]">Version 1.0 · Owner/legal review required</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--navy-950)]">Terms of Service</h1>
-          <p className="mt-3 text-sm leading-7 text-[var(--slate-600)]">These terms describe the current application behavior. They are not approved legal guarantees or a complete legal agreement. The owner should review governing law, dispute handling, warranties, liability and consumer protections before launch.</p>
+          <p className="mt-3 text-sm leading-7 text-[var(--slate-600)]">These terms describe the current application behavior. They are not approved legal guarantees or a complete legal agreement.</p>
           <div className="mt-8 space-y-6">
             {terms.map(([title, text]) => (
               <section key={title}>
